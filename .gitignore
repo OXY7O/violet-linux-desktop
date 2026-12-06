@@ -1,4 +1,4 @@
-# Never commit machine-local or private material
+# Local runtime state and sensitive material
 .env
 .env.*
 *.pem
@@ -7,7 +7,20 @@
 *.pfx
 *.kubeconfig
 *.retry
+*.nmconnection
+id_rsa*
+id_ed25519*
+id_ecdsa*
 inventory/local/
 evidence/raw/
 backups/
 private/
+.local/
+.ssh/
+.gnupg/
+.kube/
+.aws/
+*.local.yml
+*.local.yaml
+*.local.json
+*.local.conf
