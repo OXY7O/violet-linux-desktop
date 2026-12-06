@@ -1,0 +1,13 @@
+# Never commit machine-local or private material
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.kubeconfig
+*.retry
+inventory/local/
+evidence/raw/
+backups/
+private/
