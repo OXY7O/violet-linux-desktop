@@ -9,6 +9,9 @@ systemctl --user is-active --quiet waybar.service
 cp "$target/config.jsonc" "$backup/config.jsonc"
 cp "$target/style.css" "$backup/style.css"
 restore() {
+    if busctl --user --no-pager status org.oxy7.QuickSettingsPreview >/dev/null 2>&1; then
+        busctl --user call org.oxy7.QuickSettingsPreview /org/oxy7/QuickSettingsPreview org.freedesktop.Application Activate "a{sv}" 0 || true
+    fi
     cp "$backup/config.jsonc" "$target/config.jsonc"
     cp "$backup/style.css" "$target/style.css"
     systemctl --user restart waybar.service

@@ -41,3 +41,7 @@ Close button v3 visual rejected by operator: insufficient differentiation. Incre
 ## Functional preview
 
 Operator accepted v4 close button appearance. Add debounced volume and brightness sliders, native commands, 0–100% volume and 5–100% brightness, blocked callbacks during readback and cleanup of pending writes on close. Network tiles remain read-only. Runtime validation pending; synchronous command latency and polling remain prototype limitations. No permanent deployment.
+
+## Waybar integration preview
+
+Operator confirmed functional Quick Settings 7/7 PASS. Wire the temporary top bar button to the existing single-instance GTK application activation toggle; poll session bus ownership for active styling. Preview restoration attempts to close the running panel. Runtime toggle, active state and restoration pending. Repository checkout path follows existing local deployment convention. Outside-click dismissal and lock lifecycle remain pending; no network mutation or permanent deployment.

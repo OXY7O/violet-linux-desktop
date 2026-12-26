@@ -94,8 +94,12 @@
     "tooltip": true
   },
   "custom/quick-preview": {
-    "format": "",
-    "tooltip": false,
-    "tooltip-format": "Quick Settings — Visual Preview"
+    "format": "{}",
+    "return-type": "json",
+    "interval": 1,
+    "exec": "bash \"$HOME/violet-linux-desktop/scripts/quick-settings-state.sh\"",
+    "on-click": "bash \"$HOME/violet-linux-desktop/scripts/start-quick-settings-preview.sh\"",
+    "exec-on-event": true,
+    "tooltip": false
   }
 }
