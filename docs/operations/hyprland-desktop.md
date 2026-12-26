@@ -216,3 +216,22 @@ systemd-run --user --unit=oxy7-waybar-preview --collect waybar -c "$HOME/.config
 ```
 
 Stop preview with systemctl --user stop oxy7-waybar-preview. No persistent startup or VNC lifecycle change yet. Runtime rendering and module compatibility require visual QA.
+
+## Waybar preview acceptance
+
+Deployment at the expected revision and live preview passed. Logs confirmed configuration and CSS loading, Hyprland IPC, persistent workspace loading and a 32 px bar. Service memory was 10.6 MiB; total system memory was 954 MiB with no swap use. JetBrains Mono Nerd Font resolved correctly; Inter resolved to DejaVu Sans, so typography acceptance is incomplete. Install or verify inter-font and restart the preview after font resolution succeeds. Persistent startup remains pending.
+
+```bash
+sudo pacman -Syu --needed inter-font
+fc-match Inter
+fc-match "JetBrainsMono Nerd Font"
+systemctl --user restart oxy7-waybar-preview
+pacman -Q waybar hyprpaper fuzzel mako thunar hyprpolkitagent inter-font ttf-jetbrains-mono-nerd papirus-icon-theme
+pacman -Ql hyprpaper | grep -Ei 'conf|lua|example'
+hyprpaper --help
+fuzzel --help
+systemctl --user cat hyprland-session.target
+systemctl --failed
+```
+
+Review package transactions before confirmation. Discover installed configuration interfaces before authoring wallpaper and launcher settings. No persistent service changes or private identifiers published.
