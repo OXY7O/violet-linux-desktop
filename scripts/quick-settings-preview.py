@@ -1730,16 +1730,48 @@ class Panel(Gtk.Application):
                 except OSError:
                     footer.set_text(name + " Failed")
                 return
-            dialog = Gtk.MessageDialog(transient_for=win, modal=True,
-                                       text=name + "?", secondary_text="Confirm Session Action")
-            dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
-            dialog.add_button(name, Gtk.ResponseType.OK)
-            def response(widget, code):
-                widget.destroy()
-                if code == Gtk.ResponseType.OK:
-                    launch()
-            dialog.connect("response", response)
+            dialog = Gtk.Window(transient_for=win, modal=True, decorated=False, resizable=False)
+            dialog.add_css_class("violet")
+            dialog.set_default_size(300, -1)
+            content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            content.add_css_class("panel")
+            dialog.set_child(content)
+            heading = Gtk.Label(label=name + "?", xalign=0)
+            heading.add_css_class("heading")
+            content.append(heading)
+            descriptions = {
+                "Suspend": "Put Your Computer to Sleep.",
+                "Logout": "End Your Session. Save Your Work First.",
+                "Restart": "Restart Your Computer. Save Your Work First.",
+                "Shutdown": "Turn Off Your Computer. Save Your Work First.",
+            }
+            description = Gtk.Label(label=descriptions[name], xalign=0, wrap=True, max_width_chars=32)
+            description.add_css_class("muted")
+            content.append(description)
+            actions = Gtk.Box(spacing=8, homogeneous=True)
+            cancel = Gtk.Button(label="Cancel")
+            cancel.add_css_class("auth-action")
+            confirm_button = Gtk.Button(label=name)
+            confirm_button.add_css_class("auth-action")
+            confirm_button.add_css_class("auth-primary")
+            cancel.connect("clicked", lambda *_: dialog.destroy())
+            def confirm_action(*_):
+                dialog.destroy()
+                launch()
+            confirm_button.connect("clicked", confirm_action)
+            actions.append(cancel)
+            actions.append(confirm_button)
+            content.append(actions)
+            keys = Gtk.EventControllerKey()
+            def dismiss(_, keyval, *args):
+                if keyval == Gdk.KEY_Escape:
+                    dialog.destroy()
+                    return True
+                return False
+            keys.connect("key-pressed", dismiss)
+            dialog.add_controller(keys)
             dialog.present()
+            cancel.grab_focus()
         session_row.attach(quick_button("Lock", "system-lock-screen-symbolic",
             lambda *_: session_action("Lock", ("hyprlock",), False)), 0, 0, 1, 1)
         power = Gtk.Button()
