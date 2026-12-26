@@ -101,3 +101,45 @@ sudo btrfs device stats /
 ```
 
 Stop on errors; do not reboot with an invalid fstab. If the mount fails, restore the just-created fstab backup after checking no unrelated edits occurred, reload systemd, and reconcile the snapshot directory before retrying. Do not delete a populated snapshot subvolume. Dedicated mount and configuration acceptance remain pending. Do not enable timers or create snapshots until validation passes.
+
+## Dedicated topology acceptance
+
+Root configuration, dedicated top-level snapshot subvolume, mounted snapshot filesystem, fstab verification, root-owned mode 750 and zero device error counters were observed: PASS. Mount persistence across reboot remains untested.
+
+## Retention and baseline qualification
+
+Back up the root configuration and apply the proposed count-based retention:
+
+```bash
+sudo cp -a /etc/snapper/configs/root "/etc/snapper/configs/root.backup-$(date +%Y%m%d-%H%M%S)"
+sudo snapper -c root set-config TIMELINE_CREATE=yes TIMELINE_CLEANUP=yes TIMELINE_MIN_AGE=1800 TIMELINE_LIMIT_HOURLY=4 TIMELINE_LIMIT_DAILY=7 TIMELINE_LIMIT_WEEKLY=2 TIMELINE_LIMIT_MONTHLY=1 TIMELINE_LIMIT_YEARLY=0 NUMBER_CLEANUP=yes NUMBER_MIN_AGE=1800 NUMBER_LIMIT=10 NUMBER_LIMIT_IMPORTANT=5 EMPTY_PRE_POST_CLEANUP=yes EMPTY_PRE_POST_MIN_AGE=1800
+sudo snapper -c root get-config
+sudo snapper -c root create --type single --description "OXY7 - Base System Baseline" --userdata "important=yes" --print-number
+sudo snapper -c root list
+sudo btrfs subvolume list -s /
+sudo ls -la /.snapshots
+sudo btrfs device stats /
+````
+The baseline has no automatic cleanup algorithm and must be reviewed manually for retention. Keep timers disabled until qualification completes. Quotas remain disabled; number limits do not cap bytes.
+
+## Isolated file recovery test
+
+```bash
+(
+ set -euo pipefail
+ TEST_DIR="$(sudo mktemp -d /etc/oxy7-recovery-test.XXXXXX)"
+ TEST_FILE="$TEST_DIR/probe.txt"
+ printf 'OXY7_RECOVERY_TEST=ORIGINAL\n' | sudo tee "$TEST_FILE" >/dev/null
+ SNAP_ID="$(sudo snapper -c root create --description "OXY7 - File Recovery Test" --cleanup-algorithm number --print-number)"
+ printf 'OXY7_RECOVERY_TEST=MODIFIED\n' | sudo tee "$TEST_FILE" >/dev/null
+ sudo cat "/.snapshots/$SNAP_ID/snapshot$TEST_FILE"
+ sudo cp -a "/.snapshots/$SNAP_ID/snapshot$TEST_FILE" "$TEST_FILE"
+ sudo grep -Fxq 'OXY7_RECOVERY_TEST=ORIGINAL' "$TEST_FILE"
+ echo FILE_RECOVERY_TEST=PASS
+ sudo rm "$TEST_FILE"
+ sudo rmdir "$TEST_DIR"
+ sudo snapper -c root delete "$SNAP_ID"
+ echo TEST_CLEANUP=PASS
+)
+```
+Stop on failure and reconcile only the test directory and identified test snapshot before retrying. Never delete the baseline as test cleanup. This verifies file-level recovery only, not bootable root rollback. Retention readback, baseline creation and recovery test remain pending operator evidence. Separate boot artifact recovery, external backup and automation remain pending.
