@@ -1742,26 +1742,35 @@ class Panel(Gtk.Application):
             dialog.present()
         session_row.attach(quick_button("Lock", "system-lock-screen-symbolic",
             lambda *_: session_action("Lock", ("hyprlock",), False)), 0, 0, 1, 1)
-        power = Gtk.MenuButton()
+        power = Gtk.Button()
         power.add_css_class("tile")
-        power.set_label("Power")
-        popover = Gtk.Popover()
-        actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        for name, args in (
-            ("Suspend", ("systemctl", "suspend")),
-            ("Logout", ("hyprctl", "dispatch", "exit")),
-            ("Restart", ("systemctl", "reboot")),
-            ("Shutdown", ("systemctl", "poweroff"))):
-            button = Gtk.Button(label=name)
-            def activate(*_, n=name, a=args):
-                popover.popdown()
-                session_action(n, a)
-            button.connect("clicked", activate)
-            actions.append(button)
-        popover.set_child(actions)
-        power.set_popover(popover)
+        power_content = Gtk.Box(spacing=8)
+        power_label = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
+        power_icon = Gtk.Image.new_from_icon_name("system-shutdown-symbolic")
+        tint_icon(power_icon, "#ffffff")
+        power_label.append(power_icon)
+        power_label.append(Gtk.Label(label="Power"))
+        power_content.append(power_label)
+        power_content.append(navigation_chevron())
+        power.set_child(power_content)
+        def power_details(*_):
+            nonlocal detail_generation
+            detail_generation += 1
+            detail_title.set_text("Power")
+            wifi_refresh_button.set_visible(False)
+            bt_refresh.set_visible(False)
+            clear_details()
+            scroll.set_min_content_height(0)
+            stack.set_visible_child_name("details")
+            for name, subtitle, icon, args in (
+                ("Suspend", "Sleep Session", "weather-clear-night-symbolic", ("systemctl", "suspend")),
+                ("Logout", "End Current Session", "system-log-out-symbolic", ("hyprctl", "dispatch", "exit")),
+                ("Restart", "Restart Computer", "system-reboot-symbolic", ("systemctl", "reboot")),
+                ("Shutdown", "Power Off Computer", "system-shutdown-symbolic", ("systemctl", "poweroff"))):
+                card(name, subtitle, icon, method=name,
+                     callback=lambda *_, n=name, a=args: session_action(n, a))
+        power.connect("clicked", power_details)
         session_row.attach(power, 1, 0, 1, 1)
-
         def render_audio(output):
             nonlocal audio_muted
             try:
