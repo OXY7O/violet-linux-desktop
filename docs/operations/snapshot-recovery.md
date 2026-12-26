@@ -163,3 +163,60 @@ sudo grub-script-check /boot/grub/grub.cfg && echo GRUB_SYNTAX=PASS
 ```
 
 Snapshot number 1 is the observed initial baseline; verify the description before using it on another installation. These comparisons are necessary checks, not proof of historical boot artifact identity. If consistency cannot be established, create a fresh coordinated checkpoint while package and boot changes are quiescent. Archive creation, checksum verification, recovery rehearsal, external backup and package snapshot automation remain pending. Do not enable automatic package snapshots yet.
+
+## Boot consistency assessment and archive creation
+
+Baseline read-only status, package database comparison, kernel module comparison and GRUB syntax passed. Both kernel images, initramfs images and microcode were present. Historical boot identity is not independently proven. Keep package and boot changes quiescent during archive creation.
+
+Store the archive outside Snapper-managed numbered directories, under /.snapshots/recovery/baseline-1. Use root-only permissions. The following procedure creates a staged archive, verifies it against the mounted boot filesystem and checksums the artifacts before publication locally:
+
+```bash
+sudo bash <<'EOF'
+set -euo pipefail
+umask 077
+SNAP_ID=1
+SNAP="/.snapshots/$SNAP_ID/snapshot"
+BASE="/.snapshots/recovery"
+DEST="$BASE/baseline-$SNAP_ID"
+mountpoint -q /.snapshots
+mountpoint -q /boot
+test "$(findmnt -n -o FSROOT /.snapshots)" = "/@snapshots"
+test ! -e /var/lib/pacman/db.lck
+test ! -e "$DEST"
+btrfs property get -ts "$SNAP" ro | grep -Fxq 'ro=true'
+diff -qr "$SNAP/var/lib/pacman/local" /var/lib/pacman/local
+diff -qr "$SNAP/usr/lib/modules" /usr/lib/modules
+grub-script-check /boot/grub/grub.cfg
+install -d -m 700 "$BASE"
+STAGE="$(mktemp -d "$BASE/.baseline-$SNAP_ID.XXXXXX")"
+tar --one-file-system -czf "$STAGE/boot.tar.gz" -C /boot .
+pacman -Q > "$STAGE/packages.txt"
+ls -1 /usr/lib/modules > "$STAGE/kernel-modules.txt"
+printf 'snapshot_id=%s\ncreated_at=%s\nrunning_kernel=%s\n' "$SNAP_ID" "$(date -Iseconds)" "$(uname -r)" > "$STAGE/checkpoint.txt"
+tar -dzf "$STAGE/boot.tar.gz" -C /boot
+test ! -e /var/lib/pacman/db.lck
+diff -qr "$SNAP/var/lib/pacman/local" /var/lib/pacman/local
+diff -qr "$SNAP/usr/lib/modules" /usr/lib/modules
+(cd "$STAGE"; sha256sum boot.tar.gz packages.txt kernel-modules.txt checkpoint.txt > SHA256SUMS; sha256sum -c SHA256SUMS)
+mv -T "$STAGE" "$DEST"
+echo PAIRED_RECOVERY_CHECKPOINT=PASS
+EOF
+```
+
+Readback:
+
+```bash
+sudo bash <<'EOF'
+set -euo pipefail
+cd /.snapshots/recovery/baseline-1
+cat checkpoint.txt
+du -sh .
+ls -lh
+sha256sum -c SHA256SUMS
+tar -tzf boot.tar.gz | grep -E '^\./(vmlinuz|initramfs|intel-ucode|grub/grub.cfg)'
+btrfs device stats /
+echo RECOVERY_ARCHIVE_VALIDATION=PASS
+EOF
+```
+
+Stop on errors and reconcile staging before retrying. Never publish archive contents or manifests containing private runtime details. This is a local file-level boot archive, not a disk image, boot sector backup, external backup or proof of bootable restoration. The archive is manually retained independently of Snapper cleanup. Package automation and recovery rehearsal remain pending.
