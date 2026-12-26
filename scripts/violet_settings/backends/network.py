@@ -103,3 +103,42 @@ def wifi_connection_action(ssid, disconnect=False):
     active = [ap for ap in wifi_snapshot()["aps"] if ap[0] == "*"]
     if disconnect and active or not disconnect and not any(ap[1] == ssid for ap in active):
         raise RuntimeError("Connection state could not be verified")
+
+
+def build_personal_wifi_profile(ssid_bytes, name, key_mgmt, password):
+    """Build an unactivated profile; never pass secrets to subprocesses."""
+    import gi
+    gi.require_version("NM", "1.0")
+    from gi.repository import NM, GLib
+    if airplane_active():
+        raise RuntimeError("Airplane Mode is active")
+    if key_mgmt not in ("wpa-psk", "sae", None):
+        raise ValueError("Unsupported Wi-Fi security")
+    if not ssid_bytes or not name:
+        raise ValueError("Hidden networks require manual configuration")
+    if key_mgmt is not None:
+        valid = 8 <= len(password.encode("utf-8")) <= 63
+        valid = valid or (key_mgmt == "wpa-psk" and len(password) == 64
+                          and all(c in "0123456789abcdefABCDEF" for c in password))
+        if not valid:
+            raise ValueError("Enter a valid Wi-Fi password")
+    elif password:
+        raise ValueError("Open networks do not require a password")
+    connection = NM.SimpleConnection.new()
+    general = NM.SettingConnection.new()
+    general.set_property("id", name)
+    general.set_property("uuid", GLib.uuid_string_random())
+    general.set_property("type", "802-11-wireless")
+    general.set_property("autoconnect", False)
+    connection.add_setting(general)
+    wireless = NM.SettingWireless.new()
+    wireless.set_property("ssid", ssid_bytes)
+    wireless.set_property("mode", "infrastructure")
+    connection.add_setting(wireless)
+    if key_mgmt is not None:
+        security = NM.SettingWirelessSecurity.new()
+        security.set_property("key-mgmt", key_mgmt)
+        security.set_property("psk", password)
+        connection.add_setting(security)
+    connection.verify()
+    return connection
