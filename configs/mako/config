@@ -8,9 +8,12 @@ width=320
 padding=12
 icons=1
 max-icon-size=24
-icon-path=@OXY7_ICON_ROOT@:/usr/share/icons/Papirus-Dark
-margin=4,0
+icon-path=@OXY7_ICON_ROOT@/24x24/status:@OXY7_ICON_ROOT@:/usr/share/icons/Papirus-Dark
+margin=6,0
 default-timeout=5000
 anchor=top-right
 
-outer-margin=16,8
+outer-margin=20,18
+
+markup=1
+format=<span weight="semibold" size="11pt">%s</span>\n<span foreground="#A9AAB5" size="9pt">%b</span>

@@ -53,3 +53,7 @@ Initial screenshot confirmed custom launcher and explicit notification icons. La
 ## Precision refinement
 
 Run `bash scripts/deploy-violet-icons.sh` from the repository as the desktop user. The script validates SVG XML and Fuzzel, backs up existing files, generates local desktop overrides from installed entries, and renders the Mako icon root token to an absolute path. Application icons use a 1.75 stroke and optical inset; notification SVGs remain unchanged. Close and reopen Fuzzel. Test named icons with `notify-send -i dialog-success Success 'Named icon lookup'`. Runtime visual acceptance pending. Existing local desktop overrides are preserved except for the first Icon key. No system files changed.
+
+## Notification typography and lookup correction
+
+Named SVG lookup did not resolve the custom theme in visual QA. Generate 24 px PNG variants locally using rsvg-convert, including unique oxy7-dialog-* names, and search the generated status directory before fallback. Named lookup must be verified on the running daemon; explicit PNG paths remain a diagnostic fallback. Use Pango markup for 11 pt semibold summary and 9 pt muted body, 12 px nominal inter-item spacing and increased outer margins. Official OXY7 brand mark is to reference KAORI visual identity; source asset and reuse permission must be verified before incorporation. No brand asset is included in this change.

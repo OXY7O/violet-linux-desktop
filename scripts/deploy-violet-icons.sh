@@ -7,6 +7,7 @@ mkdir -p "$HOME/.local/state/oxy7/backups"
 backup=$(mktemp -d "$HOME/.local/state/oxy7/backups/icon-refinement.XXXXXX")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
+command -v rsvg-convert >/dev/null || { echo "Missing rsvg-convert"; exit 1; }
 fuzzel --check-config --config="$PWD/configs/fuzzel/fuzzel.ini"
 python - "$tmp" "$root" <<'PY'
 import pathlib,sys,re,xml.etree.ElementTree as ET
@@ -24,6 +25,12 @@ for name,icon in {"thunar-bulk-rename.desktop":"oxy7-bulk-rename","thunar-settin
     (tmp/name).write_text(data)
 (tmp/"mako").write_text(pathlib.Path("configs/mako/config").read_text().replace("@OXY7_ICON_ROOT@",str(root)))
 PY
+mkdir -p "$tmp/png"
+for svg in assets/icons/OXY7-Violet/scalable/status/*.svg; do
+    name=${svg##*/}
+    rsvg-convert -w 24 -h 24 "$svg" -o "$tmp/png/${name%.svg}.png"
+    cp "$tmp/png/${name%.svg}.png" "$tmp/png/oxy7-${name%.svg}.png"
+done
 mkdir -p "$apps" "$(dirname "$root")"
 if [[ -d "$root" ]]; then cp -a "$root" "$backup/"; fi
 for f in fuzzel/fuzzel.ini mako/config; do
@@ -35,6 +42,8 @@ for f in "$tmp"/*.desktop; do
     install -m644 "$f" "$apps/$name"
 done
 cp -a assets/icons/OXY7-Violet "$(dirname "$root")/"
+mkdir -p "$root/24x24/status"
+install -m644 "$tmp/png/"*.png "$root/24x24/status/"
 install -Dm644 configs/fuzzel/fuzzel.ini "$HOME/.config/fuzzel/fuzzel.ini"
 install -Dm644 "$tmp/mako" "$HOME/.config/mako/config"
 makoctl reload
