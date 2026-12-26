@@ -14,7 +14,7 @@ import pathlib,sys,re,xml.etree.ElementTree as ET
 tmp,root=map(pathlib.Path,sys.argv[1:])
 for p in pathlib.Path("assets/icons/OXY7-Violet").rglob("*.svg"):
     ET.parse(p)
-for name,icon in {"thunar-bulk-rename.desktop":"oxy7-bulk-rename","thunar-settings.desktop":"oxy7-thunar-preferences","xgps.desktop":"oxy7-gps","xgpsspeed.desktop":"oxy7-gps"}.items():
+for name,icon in {"xgps.desktop":"oxy7-gps","xgpsspeed.desktop":"oxy7-gps"}.items():
     p=pathlib.Path("/usr/share/applications")/name
     if not p.exists(): continue
     existing=pathlib.Path.home()/".local/share/applications"/name
