@@ -28,3 +28,20 @@ man fuzzel.ini | col -b | grep -A 5 -E 'icon-theme|icon-size|line-height'
 ```
 
 Review locally; publish only sanitized icon keys and compatibility results.
+
+## Phase 1 deployment
+
+Ten SVG assets with pinned upstream provenance and license. Warning is a locally adapted triangle. GPS absolute paths and symbolic system icons remain unchanged. Close Fuzzel before preview. Run as ordinary user:
+
+```bash
+cd "$HOME/violet-linux-desktop"
+git pull --ff-only
+fuzzel --check-config --config="$PWD/configs/fuzzel/fuzzel.ini"
+mkdir -p "$HOME/.local/share/icons"
+cp -a assets/icons/OXY7-Violet "$HOME/.local/share/icons/"
+install -Dm600 "$HOME/.config/fuzzel/fuzzel.ini" "$HOME/.local/state/oxy7/backups/$(date +%Y%m%d-%H%M%S)/fuzzel/fuzzel.ini"
+install -Dm644 configs/fuzzel/fuzzel.ini "$HOME/.config/fuzzel/fuzzel.ini"
+notify-send -i "$HOME/.local/share/icons/OXY7-Violet/scalable/status/dialog-information.svg" "OXY7 Violet" "Icon preview"
+```
+
+Mako automatic icon lookup remains pending; explicit SVG notification paths are used for preview. Runtime QA pending.

@@ -1,0 +1,19 @@
+[Icon Theme]
+Name=OXY7-Violet
+Comment=Violet outline icons
+Inherits=Papirus-Dark,hicolor
+Directories=scalable/apps,scalable/status
+
+[scalable/apps]
+Size=24
+MinSize=16
+MaxSize=256
+Type=Scalable
+Context=Applications
+
+[scalable/status]
+Size=24
+MinSize=16
+MaxSize=256
+Type=Scalable
+Context=Status
