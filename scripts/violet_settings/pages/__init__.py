@@ -7,13 +7,16 @@ def build_page(name, description):
     content.add_css_class("content")
     heading = Gtk.Label(label=name, xalign=0)
     heading.add_css_class("heading")
-    content.append(heading)
+    header = Gtk.Box(spacing=12)
+    heading.set_hexpand(True)
+    header.append(heading)
+    content.append(header)
     subtitle = Gtk.Label(label=description, xalign=0, wrap=True)
     subtitle.add_css_class("muted")
     content.append(subtitle)
     if name == "Overview":
         from .overview import populate
-        populate(content)
+        populate(content, header)
         scroll.set_child(content)
         return scroll
     section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
