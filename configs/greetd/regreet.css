@@ -34,3 +34,8 @@ button.oxy7-edit { min-width: 24px; padding: 4px; }
 button.oxy7-power { background: #1c1d25; border: 1px solid #383943; color: #e5e7eb; padding: 7px 12px; border-radius: 6px; min-width: 88px; }
 button.oxy7-power:hover { background: #2d263e; border-color: #625078; }
 button.oxy7-power.oxy7-shutdown:hover { background: #38252b; border-color: #80505a; color: #f87171; }
+
+window.background { background-image: linear-gradient(135deg, #35254e 0%, #35254e 5%, transparent 5%, transparent 7%, #241c34 7%, #241c34 8%, transparent 8%, transparent 92%, #241c34 92%, #241c34 93%, transparent 93%, transparent 95%, #35254e 95%, #35254e 100%), linear-gradient(45deg, transparent 49.8%, #1c1a24 49.8%, #1c1a24 50.2%, transparent 50.2%); }
+button.oxy7-edit { background: transparent; border-color: transparent; color: #a78bfa; font-size: 9pt; padding: 0 4px; min-height: 0; min-width: 0; }
+button.oxy7-edit:hover { background: #2d263e; }
+button.oxy7-edit:checked { background: #2d263e; border-color: transparent; }
