@@ -220,3 +220,54 @@ EOF
 ```
 
 Stop on errors and reconcile staging before retrying. Never publish archive contents or manifests containing private runtime details. This is a local file-level boot archive, not a disk image, boot sector backup, external backup or proof of bootable restoration. The archive is manually retained independently of Snapper cleanup. Package automation and recovery rehearsal remain pending.
+
+## Paired checkpoint acceptance
+
+Local baseline checkpoint creation and archive readback returned PASS. All four manifest checksums verified, both kernel images and initramfs images, microcode and GRUB configuration were present, and device error counters remained zero. Archive size was approximately 92 MiB. This is not an external backup or proof of bootability.
+
+## Non-destructive recovery rehearsal
+
+Run the following isolated rehearsal without changing the active root, boot filesystem or GRUB configuration:
+
+```bash
+sudo bash <<'EOF'
+set -euo pipefail
+umask 077
+SNAP="/.snapshots/1/snapshot"
+CHECKPOINT="/.snapshots/recovery/baseline-1"
+LAB="/.snapshots/recovery/rehearsal-1"
+mountpoint -q /.snapshots
+test "$(findmnt -n -o FSROOT /.snapshots)" = "/@snapshots"
+test ! -e "$LAB"
+(cd "$CHECKPOINT"; sha256sum -c SHA256SUMS)
+btrfs property get -ts "$SNAP" ro | grep -Fxq 'ro=true'
+mkdir -m 700 "$LAB"
+btrfs subvolume snapshot "$SNAP" "$LAB/root"
+btrfs property get -ts "$LAB/root" ro | grep -Fxq 'ro=false'
+mkdir "$LAB/boot"
+tar -xzf "$CHECKPOINT/boot.tar.gz" -C "$LAB/boot"
+tar -dzf "$CHECKPOINT/boot.tar.gz" -C "$LAB/boot"
+diff -qr "$SNAP/var/lib/pacman/local" "$LAB/root/var/lib/pacman/local"
+echo PACKAGE_DATABASE_RESTORE=PASS
+diff -qr "$SNAP/usr/lib/modules" "$LAB/root/usr/lib/modules"
+ls -1 "$LAB/root/usr/lib/modules" | diff - "$CHECKPOINT/kernel-modules.txt"
+echo KERNEL_MODULES_RESTORE=PASS
+for FILE in vmlinuz-linux vmlinuz-linux-lts initramfs-linux.img initramfs-linux-lts.img intel-ucode.img grub/grub.cfg; do
+ test -s "$LAB/boot/$FILE"
+ echo "$FILE: OK"
+done
+grub-script-check "$LAB/boot/grub/grub.cfg"
+echo GRUB_SYNTAX=PASS
+test ! -e "$SNAP/etc/oxy7-rehearsal-probe"
+test ! -e "$LAB/root/etc/oxy7-rehearsal-probe"
+printf 'OXY7_RECOVERY_REHEARSAL\n' > "$LAB/root/etc/oxy7-rehearsal-probe"
+grep -Fxq 'OXY7_RECOVERY_REHEARSAL' "$LAB/root/etc/oxy7-rehearsal-probe"
+test ! -e "$SNAP/etc/oxy7-rehearsal-probe"
+test ! -e /etc/oxy7-rehearsal-probe
+echo CLONE_ISOLATION=PASS
+btrfs device stats /
+echo RECOVERY_REHEARSAL=PASS
+EOF
+```
+
+Keep the rehearsal workspace for inspection and controlled cleanup. Stop on errors; do not rerun blindly. This rehearsal validates clone creation, archive extraction, content comparisons and isolation, not actual boot or restoration of nested subvolumes, VFAT metadata, boot sectors or partition tables. Full offline recovery, external backup and automation remain pending.
