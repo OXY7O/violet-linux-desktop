@@ -39,3 +39,11 @@ Six native Lua bindings added; volume capped at 100%, mute toggles non-repeating
 ## Brightness functional acceptance
 
 PASS: six multimedia bindings loaded without configuration errors; physical brightness up/down confirmed by operator, kernel Video Bus events observed, graphical-session absolute and relative brightness changes verified. SSH write access restricted as expected for this test context; no permission changes required. Initial physical failure mechanism not conclusively established. Audio key repeat, mute LED synchronization and brightness repeat remain pending. Hardware-specific minimum remains a portability finding.
+
+## Physical multimedia key final acceptance
+
+Operator-confirmed 10/10 PASS: volume increase/decrease/repeat, speaker mute/unmute and LED, microphone mute/unmute and LED, brightness increase/decrease/repeat. Native graphical-session access and kernel LED triggers suffice; no permission changes or LED daemon required. Physical key acceptance complete; OSD and locked-session behavior remain separate validation scopes.
+
+## OSD design candidate
+
+Evaluate native Mako notification replacement with synchronous command result readback, existing Violet icons and progress indication before introducing a dedicated layer-shell daemon. Target bottom-center, approximately 1500 ms dismissal, no focus capture, no stacking during repeat, and no lock-screen security changes. Inspect installed Mako capabilities and existing configuration before selecting implementation. Preserve ordinary notification placement and behavior. No new dependency or runtime change approved by this record.
