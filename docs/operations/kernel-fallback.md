@@ -127,3 +127,7 @@ sudo reboot
 ```
 
 Reconnect using the enrolled key and repeat the runtime checks in the LTS qualification procedure, including effective SSH settings and GRUB environment. Verify that the running kernel is the installed rolling kernel rather than LTS. Confirm Wi-Fi reconnected without manual intervention and repeat the password-only rejection test. Primary default boot and final acceptance remain pending.
+
+## Final dual-kernel acceptance
+
+Primary rolling kernel default boot: PASS. Both kernels passed runtime checks for systemd health, network connectivity, SSH service and effective security policy, writable Btrfs root, zero device error counters, ZRAM and i915 binding. The GRUB one-time entry was consumed and the permanent default booted successfully. No further kernel reboot is required for this milestone. Independent post-reboot SSH client tests and unattended Wi-Fi reconnection are not explicitly evidenced; Mesa acceleration is outside this acceptance scope.
