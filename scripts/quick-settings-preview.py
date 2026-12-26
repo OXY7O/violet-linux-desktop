@@ -835,6 +835,8 @@ class Panel(Gtk.Application):
                 GLib.idle_add(finish, ok)
             threading.Thread(target=worker, daemon=True).start()
         audio_device_busy = False
+        audio_detail_reads = 0
+        microphone_pending = False
         def audio_details_visible():
             return win.get_visible() and stack.get_visible_child_name() == "details" and detail_title.get_text() == "Audio"
         def microphone_slider(target, value):
@@ -855,8 +857,9 @@ class Panel(Gtk.Application):
             detail_body.append(row)
             pending_id = 0
             def apply():
-                nonlocal pending_id, audio_device_busy
+                nonlocal pending_id, audio_device_busy, microphone_pending
                 pending_id = 0
+                microphone_pending = False
                 if not audio_details_visible() or scale.get_parent() is None or row.get_parent() is None:
                     return False
                 if audio_device_busy:
@@ -881,7 +884,8 @@ class Panel(Gtk.Application):
                 threading.Thread(target=worker, daemon=True).start()
                 return False
             def changed(widget):
-                nonlocal pending_id
+                nonlocal pending_id, microphone_pending
+                microphone_pending = True
                 label.set_text(f"{widget.get_value():.0f}%")
                 if pending_id:
                     GLib.source_remove(pending_id)
@@ -911,7 +915,7 @@ class Panel(Gtk.Application):
                 GLib.idle_add(finish, ok)
             threading.Thread(target=worker, daemon=True).start()
         def open_details(_, name, scan=False, message="", quiet=False):
-            nonlocal bt_cancel, ethernet_confirm, ethernet_snapshot, power_reads
+            nonlocal bt_cancel, ethernet_confirm, ethernet_snapshot, power_reads, audio_detail_reads
             ethernet_confirm = False
             bt_cancel.set()
             bt_cancel = threading.Event()
@@ -938,8 +942,12 @@ class Panel(Gtk.Application):
                 return
             if name == "Battery":
                 power_reads += 1
+            if name == "Audio" and not audio_device_busy:
+                audio_detail_reads += 1
             def finish(groups):
-                nonlocal power_reads
+                nonlocal power_reads, audio_detail_reads
+                if name == "Audio":
+                    audio_detail_reads -= 1
                 if name == "Battery":
                     power_reads -= 1
                 if generation != detail_generation or stack.get_visible_child_name() != "details":
@@ -1502,6 +1510,54 @@ class Panel(Gtk.Application):
                     pass
                 GLib.idle_add(finish, value)
             threading.Thread(target=worker, daemon=True).start()
+        audio_event_source = 0
+        audio_subscription = None
+        audio_retry_source = 0
+        def audio_event():
+            nonlocal audio_event_source
+            if audio_event_source:
+                return False
+            def apply():
+                nonlocal audio_event_source
+                if audio_busy or audio_reading or "Volume" in pending or audio_device_busy or microphone_pending or audio_detail_reads:
+                    return True
+                audio_event_source = 0
+                refresh_audio()
+                if audio_details_visible():
+                    open_details(None, "Audio", quiet=True)
+                return False
+            audio_event_source = GLib.timeout_add(300, apply)
+            return False
+        def start_audio_subscription():
+            nonlocal audio_subscription, audio_retry_source
+            audio_retry_source = 0
+            try:
+                audio_subscription = Gio.Subprocess.new(
+                    ["env", "LC_ALL=C", "pactl", "subscribe"],
+                    Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_SILENCE)
+                stream = Gio.DataInputStream.new(audio_subscription.get_stdout_pipe())
+            except GLib.Error:
+                audio_retry_source = GLib.timeout_add_seconds(5, start_audio_subscription)
+                return False
+            def read_next():
+                stream.read_line_async(GLib.PRIORITY_DEFAULT, None, on_line)
+            def on_line(source, result):
+                nonlocal audio_retry_source, audio_subscription
+                try:
+                    line, length = source.read_line_finish_utf8(result)
+                except GLib.Error:
+                    line = None
+                if line is None:
+                    audio_subscription = None
+                    audio_retry_source = GLib.timeout_add_seconds(5, start_audio_subscription)
+                    return
+                if any(" on " + kind + " " in line for kind in ("sink", "source", "server", "card")):
+                    audio_event()
+                read_next()
+            read_next()
+            audio_event()
+            return False
+        start_audio_subscription()
         power_event_source = 0
         power_subscriptions = []
         def power_event(*_):
@@ -1598,6 +1654,12 @@ class Panel(Gtk.Application):
         timer=GLib.timeout_add_seconds(3,refresh)
         def cleanup(*_):
             GLib.source_remove(timer)
+            if audio_event_source:
+                GLib.source_remove(audio_event_source)
+            if audio_retry_source:
+                GLib.source_remove(audio_retry_source)
+            if audio_subscription:
+                audio_subscription.force_exit()
             if power_event_source:
                 GLib.source_remove(power_event_source)
             for subscription in power_subscriptions:
