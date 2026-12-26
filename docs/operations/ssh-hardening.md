@@ -103,7 +103,7 @@ Repeat the independent key-only login from a new client session. Check password 
 ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password -o NumberOfPasswordPrompts=0 operator@192.0.2.10
 ```
 
-Expect rejection with only publickey advertised. A client-side zero-prompt setting alone does not prove password authentication is disabled; verify the advertised methods and effective server configuration. If a new session fails, roll back from the retained session:
+Expect rejection with only publickey advertised. A client-side zero-prompt setting alone does not prove password authentication is disabled; verify the advertised methods and effective server configuration. **Conditional rollback only: do not execute the following commands after successful validation.** If a new session fails, roll back from the retained session:
 
 ```bash
 sudo rm /etc/ssh/sshd_config.d/00-oxy7-hardening.conf
@@ -111,3 +111,13 @@ sudo sshd -t && sudo systemctl reload sshd
 ```
 
 Rollback assumes the drop-in was newly created by this procedure. Local console and sudo passwords are unaffected. Final policy acceptance is pending runtime evidence.
+
+## Runtime validation and rollback reconciliation
+
+- Drop-in inclusion, syntax and intended effective global policy: PASS.
+- Service reload and active state: PASS.
+- Independent key-only login: PASS (client output).
+- Password-only attempt: rejected with publickey as the advertised method (client output).
+- Operator subsequently removed the drop-in and reloaded the service. Exact ordering of client tests relative to rollback is not independently established.
+- Final policy persistence: PENDING. Recreate the same drop-in using the hardening procedure above, validate effective settings, reload, and repeat both independent client tests. Retain the drop-in after success and verify its presence. Do not execute rollback on success.
+- Root login prohibition was verified in effective configuration, not by a root login attempt.
