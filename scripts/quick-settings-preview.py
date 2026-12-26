@@ -57,7 +57,20 @@ class Panel(Gtk.Application):
         detail.add_css_class("panel")
         stack.add_named(detail, "details")
         detail_header = Gtk.Box(spacing=8)
-        back = Gtk.Button.new_from_icon_name("go-previous-symbolic")
+        def navigation_chevron(left=False):
+            path = "M9 3 L5 7 L9 11" if left else "M5 3 L9 7 L5 11"
+            svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><path d="{path}" fill="none" stroke="#b8a6d4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+            try:
+                image = Gtk.Image.new_from_paintable(Gdk.Texture.new_from_bytes(GLib.Bytes.new(svg.encode("utf-8"))))
+            except (GLib.Error, AttributeError):
+                image = Gtk.Image.new_from_icon_name("pan-start-symbolic" if left else "pan-end-symbolic")
+            image.set_pixel_size(14)
+            image.set_halign(Gtk.Align.CENTER)
+            image.set_valign(Gtk.Align.CENTER)
+            return image
+        back = Gtk.Button()
+        back.set_child(navigation_chevron(True))
+        back.update_property([Gtk.AccessibleProperty.LABEL], ["Back"])
         back.add_css_class("panel-close")
         back.set_tooltip_text("Back")
         back.connect("clicked", lambda *_: leave_details())
@@ -79,6 +92,7 @@ class Panel(Gtk.Application):
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scroll.set_overlay_scrolling(False)
+        scroll.add_css_class("detail-scroll")
         scroll.set_min_content_height(220)
         scroll.set_max_content_height(280)
         scroll.set_propagate_natural_height(True)
@@ -464,15 +478,7 @@ class Panel(Gtk.Application):
                 tile.set_hexpand(True)
                 tile_row.append(tile)
                 more = Gtk.Button()
-                svg = b'<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><path d="M5 3 L9 7 L5 11" fill="none" stroke="#b8a6d4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
-                try:
-                    texture = Gdk.Texture.new_from_bytes(GLib.Bytes.new(svg))
-                    chevron = Gtk.Image.new_from_paintable(texture)
-                except (GLib.Error, AttributeError):
-                    chevron = Gtk.Image.new_from_icon_name("pan-end-symbolic")
-                chevron.set_pixel_size(14)
-                chevron.set_halign(Gtk.Align.CENTER)
-                chevron.set_valign(Gtk.Align.CENTER)
+                chevron = navigation_chevron()
                 more.set_child(chevron)
                 more.add_css_class("split-more")
                 more.set_valign(Gtk.Align.FILL)
