@@ -1643,7 +1643,6 @@ class Panel(Gtk.Application):
         quick_buttons = {}
         quick_busy = False
         inhibitor = None
-        airplane_previous = None
         def quick_button(name, icon, callback):
             button = Gtk.Button()
             button.add_css_class("tile")
@@ -1677,33 +1676,61 @@ class Panel(Gtk.Application):
             threading.Thread(target=worker, daemon=True).start()
         def checked(*args):
             return subprocess.check_output(args, text=True, timeout=10, stderr=subprocess.DEVNULL).strip()
+        import json
+        import os
+        import tempfile
+        airplane_path = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "violet/airplane-mode.json"
+        def load_airplane():
+            try:
+                data = json.loads(airplane_path.read_text())
+            except FileNotFoundError:
+                return None
+            if not isinstance(data, dict) or set(data) != {"wifi", "bluetooth"} or any(type(v) is not bool for v in data.values()):
+                raise ValueError("Invalid airplane recovery state")
+            return data
+        def save_airplane(data):
+            airplane_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            fd, name = tempfile.mkstemp(dir=airplane_path.parent)
+            try:
+                with os.fdopen(fd, "w") as stream:
+                    json.dump(data, stream)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(name, airplane_path)
+            finally:
+                if os.path.exists(name):
+                    os.unlink(name)
+        def radio_state():
+            wifi_state = checked("nmcli", "radio", "wifi")
+            bt_state = [line.strip() for line in checked("bluetoothctl", "show").splitlines() if line.strip().startswith("Powered:")]
+            if wifi_state not in ("enabled", "disabled") or bt_state not in (["Powered: yes"], ["Powered: no"]):
+                raise ValueError("Radio state unavailable")
+            return {"wifi": wifi_state == "enabled", "bluetooth": bt_state == ["Powered: yes"]}
+        def set_radios(target):
+            checked("nmcli", "radio", "wifi", "on" if target["wifi"] else "off")
+            checked("bluetoothctl", "power", "on" if target["bluetooth"] else "off")
+            if radio_state() != target:
+                raise ValueError("Radio readback mismatch")
         def airplane(*_):
             def action():
-                before = (checked("nmcli", "radio", "wifi"), checked("bluetoothctl", "show"))
-                if airplane_previous is None:
-                    if before[0] not in ("enabled", "disabled") or "Powered:" not in before[1]:
-                        raise ValueError("Radio state unavailable")
-                    saved = (before[0] == "enabled", "Powered: yes" in before[1])
-                    try:
-                        checked("nmcli", "radio", "wifi", "off")
-                        checked("bluetoothctl", "power", "off")
-                    except (OSError, subprocess.SubprocessError):
-                        checked("nmcli", "radio", "wifi", "on" if saved[0] else "off")
-                        raise
-                    return (True, saved)
-                checked("nmcli", "radio", "wifi", "on" if airplane_previous[0] else "off")
-                checked("bluetoothctl", "power", "on" if airplane_previous[1] else "off")
-                return (False, None)
+                saved = load_airplane()
+                if saved is None:
+                    saved = radio_state()
+                    save_airplane(saved)
+                    set_radios({"wifi": False, "bluetooth": False})
+                    return True
+                set_radios(saved)
+                airplane_path.unlink()
+                return False
             def finish(result):
-                nonlocal airplane_previous
                 if result is None:
-                    footer.set_text("Airplane Mode Update Failed")
-                    return
-                active, airplane_previous = result
-                quick_state("Airplane", active)
+                    footer.set_text("Airplane Mode Update Failed; Recovery May Be Required")
+                    quick_state("Airplane", airplane_path.exists())
+                else:
+                    quick_state("Airplane", result)
+                    footer.set_text("")
                 wifi()
                 refresh_bt()
-                footer.set_text("")
             quick_run(action, finish)
         def dnd(*_):
             def action():
@@ -1745,6 +1772,11 @@ class Panel(Gtk.Application):
             button = quick_button(name, icon, callback)
             quick_buttons[name] = button
             controls.attach(button, index, 0, 1, 1)
+        try:
+            quick_state("Airplane", load_airplane() is not None)
+        except (OSError, ValueError):
+            quick_buttons["Airplane"].set_sensitive(False)
+            footer.set_text("Invalid Airplane Mode Recovery State")
         def refresh_dnd():
             if win.get_visible() and not quick_busy:
                 def finish(result):
