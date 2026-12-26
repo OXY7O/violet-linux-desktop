@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+[[ $(id -u) != 0 ]]
+work=$(mktemp -d "$HOME/.oxy7-polkit-compact.XXXXXX")
+echo "Workspace: $work"
+git clone --no-checkout https://github.com/hyprwm/hyprpolkitagent.git "$work/source"
+git -C "$work/source" checkout --detach 0e4492994e211b9af9365f16a9fda35d32e106bb
+python3 - "$work/source/src/ui/Dialog.cpp" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+s = p.read_text()
+def replace(old, new):
+    global s
+    if s.count(old) != 1:
+        raise SystemExit("STOP: unexpected upstream source")
+    s = s.replace(old, new)
+replace('#include <hyprtoolkit/element/Rectangle.hpp>', '#include <hyprtoolkit/element/Rectangle.hpp>\n#include <hyprtoolkit/element/Image.hpp>')
+replace('cfg.passwordFieldWidth, 36.0', 'cfg.passwordFieldWidth, 44.0')
+replace('auto outer = CColumnLayoutBuilder::begin()->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_AUTO, {0.88F, 0.0F}})->gap(12)', 'auto outer = CColumnLayoutBuilder::begin()->size({CDynamicSize::HT_SIZE_PERCENT, CDynamicSize::HT_SIZE_AUTO, {0.88F, 0.0F}})->gap(10)')
+replace('wrap->addChild(CTextBuilder::begin()\n                           ->text(std::string{"Authentication Required"})', '''const std::string shield = R"svg(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 4 8 8 10 4-2 8-5 8-10V6Z"/><path d="m8 12 3 3 5-6"/></svg>)svg";
+        wrap->addChild(CImageBuilder::begin()
+                           ->data(std::vector<uint8_t>(shield.begin(), shield.end()))
+                           ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {32.0, 32.0}})
+                           ->commence());
+        wrap->addChild(CTextBuilder::begin()
+                           ->text(std::string{"Authentication Required"})''')
+replace('->label(std::string{"Cancel"})->noBorder(true)->noBg(true)', '->label(std::string{"Cancel"})->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {120.0, 38.0}})')
+replace('->label(std::string{"Authenticate"})\n                           ->enabled(false)', '->label(std::string{"Authenticate"})\n                           ->accent(true)\n                           ->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {160.0, 38.0}})\n                           ->enabled(false)')
+
+# Canonical layout: retain native input and authentication callbacks.
+s = s.replace('HT_POSITION_FLAG_HCENTER', 'HT_POSITION_FLAG_LEFT')
+replace('->minSize({460.0, targetHeight})', '->minSize({600.0, targetHeight})')
+replace('->maxSize({600.0, targetHeight})', '->maxSize({760.0, targetHeight})')
+replace('->preferredSize({(double)cfg.windowWidth, targetHeight})', '->preferredSize({640.0, targetHeight + 0.0})')
+replace('const double targetHeight    = (double)cfg.windowHeight + extraForDetails;', 'const double targetHeight    = (double)cfg.windowHeight + 60.0 + extraForDetails;')
+replace('cfg.passwordFieldWidth, 44.0', '520.0, 44.0')
+replace('wrap->addChild(CTextBuilder::begin()\n                           ->text(std::string{"Authentication Required"})', 'auto heading = CColumnLayoutBuilder::begin()->gap(4)->commence();\n        heading->addChild(CTextBuilder::begin()\n                           ->text(std::string{"Authentication Required"})')
+replace('outer->addChild(wrap);\n    }\n\n    {\n        auto wrap = CRowLayoutBuilder::begin()->commence();\n        wrap->setPositionMode(IElement::HT_POSITION_ABSOLUTE);\n        wrap->setPositionFlag(IElement::HT_POSITION_FLAG_LEFT, true);\n\n        if (m_req.identities.size()', '''heading->addChild(CTextBuilder::begin()->text(std::string{"Authentication is required to continue."})->fontSize({CFontSize::HT_FONT_SMALL})->commence());
+        wrap->addChild(heading);
+        outer->addChild(wrap);
+        outer->addChild(CRectangleBuilder::begin()->color([] { return CHyprColor{0.22F,0.22F,0.26F,1.F}; })->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_ABSOLUTE, {520.0,1.0}})->commence());
+    }
+
+    {
+        auto wrap = CRowLayoutBuilder::begin()->commence();
+        wrap->setPositionMode(IElement::HT_POSITION_ABSOLUTE);
+        wrap->setPositionFlag(IElement::HT_POSITION_FLAG_LEFT, true);
+
+        if (m_req.identities.size()''')
+replace('msg = "Allow this action?";', 'msg = "Requested action";')
+replace('->color([] { return g_pAgent->backend()->getPalette()->m_colors.alternateBase; })\n                       ->rounding', '->color([] { return g_pAgent->backend()->getPalette()->m_colors.base; })\n                       ->rounding')
+replace('auto inner = CRowLayoutBuilder::begin()->gap(0)->commence();', 'auto inner = CRowLayoutBuilder::begin()->gap(0)->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {496.0,0.0}})->commence();')
+replace('auto btnRow = CRowLayoutBuilder::begin()->gap(10)->commence();', 'auto footer = CRowLayoutBuilder::begin()->gap(10)->size({CDynamicSize::HT_SIZE_ABSOLUTE, CDynamicSize::HT_SIZE_AUTO, {520.0,0.0}})->commence();\n        auto btnRow = CRowLayoutBuilder::begin()->gap(8)->commence();')
+replace('btnRow->setMargin(8);', 'btnRow->setMargin(0);')
+replace('outer->addChild(btnRow);', 'auto spacer = CRowLayoutBuilder::begin()->commence();\n        spacer->setGrow(true, false);\n        footer->addChild(spacer);\n        footer->addChild(btnRow);\n        outer->addChild(footer);')
+
+# Details remain a separate row for this candidate; preserve expansion behavior.
+
+replace('640.0, targetHeight + 0.0','520.0, targetHeight')
+replace('600.0, targetHeight','520.0, targetHeight')
+replace('760.0, targetHeight','520.0, targetHeight')
+replace('(double)cfg.windowHeight + 60.0 + extraForDetails','380.0 + extraForDetails')
+replace('520.0, 44.0','460.0, 40.0')
+s = s.replace('{520.0,1.0}', '{460.0,1.0}').replace('{520.0,0.0}', '{460.0,0.0}').replace('{496.0,0.0}', '{460.0,0.0}')
+replace('inner->setMargin(12);','inner->setMargin(0);')
+replace('->gap(10)->commence();\n    outer->setMargin(20);','->gap(8)->align(HT_LAYOUT_ALIGN_START)->commence();\n    outer->setMargin(0);')
+replace('{0.88F, 0.0F}', '{0.885F, 0.0F}')
+replace('auto heading = CColumnLayoutBuilder::begin()->gap(4)', 'auto heading = CColumnLayoutBuilder::begin()->align(HT_LAYOUT_ALIGN_START)->gap(4)')
+replace('auto btnRow = CRowLayoutBuilder::begin()->gap(8)->commence();','auto btnRow = CRowLayoutBuilder::begin()->gap(8)->commence();')
+replace('    {\n        auto footer =', '    auto footer =')
+replace('->commence();\n        auto btnRow = CRowLayoutBuilder::begin()->gap(8)', '->commence();\n    {\n        auto btnRow = CRowLayoutBuilder::begin()->gap(8)')
+replace('outer->addChild(detailsWrap);','footer->insertChild(detailsWrap, 0);')
+replace('{120.0, 38.0}', '{82.0, 34.0}')
+replace('{160.0, 38.0}', '{120.0, 34.0}')
+# Native eye glyph is clipped; disable optional reveal rather than change masking logic.
+replace('->eyeIcon(true)', '->eyeIcon(false)')
+p.write_text(s)
+PY
+[[ $(git -C "$work/source" diff --name-only) == src/ui/Dialog.cpp ]]
+git -C "$work/source" diff --check
+git -C "$work/source" diff
+cmake -S "$work/source" -B "$work/build" -DCMAKE_BUILD_TYPE=Release
+cmake --build "$work/build" --parallel 2
+test -x "$work/build/hyprpolkitagent"
+systemctl --user is-active hyprpolkitagent.service
+echo "POLKIT_COMPACT_BUILD=PASS"
+echo "Candidate: $work/build/hyprpolkitagent"
