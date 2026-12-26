@@ -350,3 +350,7 @@ sudo btrfs device stats /
 ```
 
 Expected: primary kernel, no failed units, dedicated snapshot mount, both timers enabled and active, baseline read-only, archive checksums valid and zero device errors. Persistence remains pending. Local snapshot qualification is distinct from full bootable offline recovery and external backup. Package integration remains deferred; before kernel-changing transactions use a coordinated root and boot checkpoint. Do not claim actual retention deletion without evidence.
+
+## Local recovery final acceptance
+
+Cleanup service returned success and exit status zero; journal confirmed number, timeline and empty-pre-post cleanup execution. Fstab verification passed. Following normal reboot, the primary kernel booted with no failed units, the dedicated snapshot mount persisted, both timers remained enabled and active, the baseline remained read-only, all four archive checksums verified and device error counters remained zero. Local snapshot recovery qualification: PASS. Actual retention deletion, full offline boot restoration, external backup and package transaction integration remain outstanding. Do not treat root-only snapshots as bootable checkpoints. Before kernel-changing transactions create a coordinated root and boot checkpoint.
