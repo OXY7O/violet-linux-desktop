@@ -59,7 +59,7 @@ class Panel(Gtk.Application):
         back = Gtk.Button.new_from_icon_name("go-previous-symbolic")
         back.add_css_class("panel-close")
         back.set_tooltip_text("Back")
-        back.connect("clicked", lambda *_: stack.set_visible_child_name("overview"))
+        back.connect("clicked", lambda *_: leave_details())
         detail_header.append(back)
         detail_title = Gtk.Label(xalign=0, hexpand=True)
         detail_title.add_css_class("heading")
@@ -84,9 +84,17 @@ class Panel(Gtk.Application):
         detail_body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         scroll.set_child(detail_body)
         detail_generation = 0
+        def leave_details():
+            nonlocal detail_generation
+            detail_generation += 1
+            clear_details()
+            stack.set_visible_child_name("overview")
         def clear_details():
             while detail_body.get_first_child():
-                detail_body.remove(detail_body.get_first_child())
+                child = detail_body.get_first_child()
+                if isinstance(child, Gtk.PasswordEntry):
+                    child.set_text("")
+                detail_body.remove(child)
         def section(text):
             label = Gtk.Label(label=text, xalign=0, wrap=True, max_width_chars=32)
             label.add_css_class("muted")
@@ -168,6 +176,89 @@ class Panel(Gtk.Application):
                 section("Changing Wi-Fi may interrupt SSH or remote desktop.")
                 action("Confirm", lambda *_: run_operation(args))
                 action("Cancel", lambda *_: wifi_details())
+            def authenticate(ap, name, key_mgmt):
+                nonlocal detail_generation
+                detail_generation += 1
+                generation = detail_generation
+                wifi_refresh_button.set_sensitive(False)
+                clear_details()
+                section("Connect to " + name)
+                section("Password")
+                entry = Gtk.PasswordEntry(show_peek_icon=True)
+                entry.set_hexpand(True)
+                detail_body.append(entry)
+                auto = Gtk.CheckButton(label="Connect automatically", active=True)
+                detail_body.append(auto)
+                section("Changing Wi-Fi may interrupt SSH or remote desktop.")
+                status = Gtk.Label(xalign=0, wrap=True, max_width_chars=30)
+                status.add_css_class("muted")
+                detail_body.append(status)
+                def clear_secret(*_):
+                    entry.set_text("")
+                def submit(*_):
+                    nonlocal wifi_operation
+                    if wifi_operation or "Wi-Fi" in busy or generation != detail_generation:
+                        return
+                    password = entry.get_text()
+                    if not (8 <= len(password.encode("utf-8")) <= 63 or
+                            (key_mgmt == "wpa-psk" and len(password) == 64 and all(c in "0123456789abcdefABCDEF" for c in password))):
+                        status.set_text("Enter a valid Wi-Fi password (8–63 bytes).")
+                        return
+                    connection = NM.SimpleConnection.new()
+                    general = NM.SettingConnection.new()
+                    general.set_property("id", name)
+                    general.set_property("uuid", GLib.uuid_string_random())
+                    general.set_property("type", "802-11-wireless")
+                    general.set_property("autoconnect", auto.get_active())
+                    connection.add_setting(general)
+                    wireless = NM.SettingWireless.new()
+                    wireless.set_property("ssid", ap.get_ssid())
+                    wireless.set_property("mode", "infrastructure")
+                    connection.add_setting(wireless)
+                    security_setting = NM.SettingWirelessSecurity.new()
+                    security_setting.set_property("key-mgmt", key_mgmt)
+                    security_setting.set_property("psk", password)
+                    connection.add_setting(security_setting)
+                    clear_secret()
+                    del password
+                    wifi_operation = True
+                    busy.add("Wi-Fi")
+                    wifi()
+                    clear_details()
+                    section("Connecting…")
+                    def finish(ok):
+                        nonlocal wifi_operation
+                        wifi_operation = False
+                        busy.discard("Wi-Fi")
+                        wifi()
+                        if generation == detail_generation and stack.get_visible_child_name() == "details":
+                            wifi_details(message="Connected" if ok else "Connection failed. Check password or network availability.")
+                        return False
+                    def activated(client, result, *_):
+                        try:
+                            active = client.add_and_activate_connection_finish(result)
+                        except GLib.Error:
+                            finish(False)
+                            return
+                        attempts = 0
+                        def check():
+                            nonlocal attempts
+                            attempts += 1
+                            state = active.get_state()
+                            if state == NM.ActiveConnectionState.ACTIVATED:
+                                return finish(True)
+                            if state == NM.ActiveConnectionState.DEACTIVATED or attempts >= 45:
+                                return finish(False)
+                            return True
+                        GLib.timeout_add_seconds(1, check)
+                    try:
+                        nm.add_and_activate_connection_async(connection, device, ap.get_path(), None, activated, None)
+                    except (GLib.Error, TypeError):
+                        finish(False)
+                entry.connect("activate", submit)
+                action("Connect", submit)
+                action("Cancel", lambda *_: (clear_secret(), wifi_details()))
+                entry.grab_focus()
             def show(error=False):
                 if not current():
                     return
@@ -237,7 +328,11 @@ class Panel(Gtk.Application):
                     elif security(ap) == "Open":
                         args = ["nmcli", "--wait", "25", "device", "wifi", "connect", ap.get_bssid(), "ifname", device.get_iface()]
                     else:
-                        network_row(networks, name, subtitle, ap.get_strength(), True)
+                        flags = int(ap.get_wpa_flags()) | int(ap.get_rsn_flags())
+                        # libnm security flags: PSK 0x100, SAE 0x400.
+                        key_mgmt = "sae" if flags & 0x400 else "wpa-psk" if flags & 0x100 else None
+                        network_row(networks, name, subtitle if key_mgmt else subtitle + " · Unsupported", ap.get_strength(), True,
+                                    callback=(lambda _, a=ap, n=name, k=key_mgmt: authenticate(a, n, k)) if key_mgmt else None)
                         continue
                     network_row(networks, name, subtitle, ap.get_strength(), security(ap) != "Open", callback=lambda _, n=name, a=args: confirm("Connect to " + n + "?", a))
                 if len(seen) == (1 if active else 0):
@@ -300,7 +395,7 @@ class Panel(Gtk.Application):
                     groups = [("Ethernet interfaces", rows or [("No interface reported", "Connection information unavailable", "network-wired-symbolic")])]
                 GLib.idle_add(finish, groups)
             threading.Thread(target=worker, daemon=True).start()
-        win.connect("notify::visible", lambda window, *_: stack.set_visible_child_name("overview") if not window.get_visible() else None)
+        win.connect("notify::visible", lambda window, *_: leave_details() if not window.get_visible() else None)
         header = Gtk.Box(spacing=8)
         title = Gtk.Label(label="Quick Settings", xalign=0, hexpand=True)
         title.add_css_class("heading")
