@@ -1,0 +1,11 @@
+@define-color theme_bg_color #1c1d25;
+@define-color theme_fg_color #e5e7eb;
+@define-color theme_base_color #111217;
+@define-color theme_text_color #e5e7eb;
+@define-color theme_selected_bg_color #59417f;
+@define-color theme_selected_fg_color #ffffff;
+.thunar window, window.thunar { background-color: #1c1d25; }
+.thunar .view { background-color: #111217; color: #e5e7eb; }
+.thunar .view:selected, .thunar treeview:selected { background-color: #59417f; color: #ffffff; }
+.thunar sidebar, .thunar .sidebar { background-color: #1c1d25; }
+.thunar button { border-radius: 6px; }
