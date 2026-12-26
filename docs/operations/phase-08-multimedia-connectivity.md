@@ -31,3 +31,7 @@ Operator reports physical volume and mute controls not working. Inspect existing
 ## Multimedia key discovery and BlueZ baseline evidence
 
 ThinkPad ACPI, extra buttons, internal keyboard, video bus, Intel backlight and native speaker/microphone mute LED interfaces detected. Existing multimedia bindings absent. Install diagnostic tools with `sudo pacman -Syu --needed wev evtest brightnessctl`, inspecting kernel changes before confirmation. Use focused native Wayland wev window for key symbol discovery; use evtest only if events are missing, without exclusive grab. Inspect LED triggers without writing sysfs. BlueZ 5.88 enabled and active, controller powered, PipeWire A2DP endpoints registered. Broadcom patch absent; pairing untested. Bluetooth configuration directory mode warning remains for inspection, no permission changes authorized. No raw host identifiers retained.
+
+## Native multimedia binding candidate
+
+Six native Lua bindings added; volume capped at 100%, mute toggles non-repeating, microphone toggle unavailable while locked. Intel backlight floor 222 raw units (approximately 5% on reference hardware); future portable deployment must derive floor from maximum brightness. Native audio LED triggers detected; actual synchronization pending. Compare local configuration with canonical file, back up, validate Lua and Hyprland configuration before reload. Physical key events and permissions remain to be verified. BlueZ package integrity clean; directory mode warning remains nonblocking.
