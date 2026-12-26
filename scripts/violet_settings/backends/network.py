@@ -69,3 +69,37 @@ def connection_details():
             entries.append((label, "\n".join(found) or "Unavailable"))
         groups.append(("IPv4" if family == "IP4" else "IPv6", entries))
     return groups
+
+
+def wifi_connection_action(ssid, disconnect=False):
+    if airplane_active():
+        raise RuntimeError("Airplane Mode is active")
+    devices = [d for d in snapshot()["devices"] if d[1] == "wifi"]
+    if len(devices) != 1:
+        raise RuntimeError("A unique Wi-Fi interface is required")
+    device = devices[0][0]
+    if disconnect:
+        if devices[0][2] != "connected":
+            raise RuntimeError("Wi-Fi is not connected")
+        active = [ap for ap in wifi_snapshot()["aps"] if ap[0] == "*"]
+        if len(active) != 1 or active[0][1] != ssid:
+            raise RuntimeError("Active network changed")
+        args = ["device", "disconnect", device]
+    else:
+        if not ssid:
+            raise RuntimeError("Hidden networks require manual configuration")
+        matches = []
+        for uuid, kind in rows("UUID,TYPE", "connection", "show"):
+            if kind != "802-11-wireless":
+                continue
+            value = subprocess.run(["nmcli", "-g", "802-11-wireless.ssid", "connection", "show", "uuid", uuid],
+                capture_output=True, text=True, timeout=5, check=True).stdout.rstrip("\n")
+            if value == ssid:
+                matches.append(uuid)
+        if len(matches) != 1:
+            raise RuntimeError("A unique saved Wi-Fi profile is required")
+        args = ["connection", "up", "uuid", matches[0], "ifname", device]
+    subprocess.run(["nmcli", "--wait", "30", *args], capture_output=True, timeout=35, check=True)
+    active = [ap for ap in wifi_snapshot()["aps"] if ap[0] == "*"]
+    if disconnect and active or not disconnect and not any(ap[1] == ssid for ap in active):
+        raise RuntimeError("Connection state could not be verified")
