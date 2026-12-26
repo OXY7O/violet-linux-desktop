@@ -360,6 +360,8 @@ class Panel(Gtk.Application):
             radio[name] = value
             tile, label = labels[name]
             (tile.add_css_class if value else tile.remove_css_class)("active")
+            parent = tile.get_parent()
+            (parent.add_css_class if value else parent.remove_css_class)("active")
             label.set_text("Updating…" if name in busy else status)
             tile.set_sensitive(value is not None and name not in busy)
         def wifi():
@@ -422,6 +424,8 @@ class Panel(Gtk.Application):
                 tile,label=labels[name]
                 label.set_text(status)
                 (tile.add_css_class if active else tile.remove_css_class)("active")
+                parent = tile.get_parent()
+                (parent.add_css_class if active else parent.remove_css_class)("active")
             batteries=list(Path("/sys/class/power_supply").glob("BAT*/capacity"))
             try:
                 battery=str(batteries[0].read_text().strip())+"%" if batteries else "Unavailable"
