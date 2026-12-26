@@ -15,3 +15,11 @@ PASS: PipeWire 1.6.12, WirePlumber 0.5.21, ALSA and Pulse compatibility installe
 ## Physical audio validation
 
 Use `speaker-test -D default -c 2 -t wav -l 1` at moderate volume for stereo playback. Use a short local microphone recording with `arecord -D default -f S16_LE -r 48000 -c 1 -d 5` and replay using `aplay -D default`; remove temporary recording afterward. Inspect active ports with `pactl list sinks` before and after headphone insertion. Confirm audible output, capture quality and automatic routing manually.
+
+## Physical audio acceptance
+
+Operator-confirmed 9/9 PASS: stereo speaker channels, clarity, microphone capture and replay, headphone detection, automatic routing, speaker muting and restoration. No custom audio configuration required.
+
+## Bluetooth baseline
+
+Install official packages using `sudo pacman -Syu --needed bluez bluez-utils`, inspecting the transaction for kernel or microcode changes before confirmation. Enable the native Bluetooth service and inspect controller availability with `bluetoothctl list` and `bluetoothctl show`. Inspect existing firmware files and kernel diagnostics before selecting any external firmware. Missing Broadcom patch remains open; no unverified firmware installation. Redact controller addresses and device names from public evidence.
