@@ -7,3 +7,7 @@ Check verbose startup logs for lock-notify sleep inhibition, correct graphical s
 ## Deployment evidence
 
 PASS: backup created, packaged service enabled and active, dynamic local graphical session binding, matching D-Bus session, idle and lock notifier protocols bound, two production rules loaded, lock-notify sleep inhibition initialized and delay inhibitor acquired, zero failed system/user units. Automatic suspend is not configured. Production idle timing, lock process isolation, automatic lock-before-sleep and reboot persistence remain pending. No raw host logs retained.
+
+## Production idle acceptance
+
+Runtime PASS: persistent daemon active with zero restarts at test start; automatic lock observed at the first checkpoint, lock client in the graphical session scope rather than the idle service, display off at the second checkpoint with compositor lock retained. Observation window 615 seconds. Exact event timestamps and explicit post-wake visual report are not recorded. Automatic lock-before-sleep and reboot persistence remain pending. No raw host identifiers retained.
