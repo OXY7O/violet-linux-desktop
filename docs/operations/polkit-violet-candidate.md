@@ -1,0 +1,3 @@
+# Violet candidate
+
+Unmodified upstream baseline compilation passed. Build a fresh pinned candidate using `bash scripts/build-polkit-violet.sh`. Exact-match edits are restricted to Dialog.cpp: embedded original shield SVG, taller input, spacing, neutral Cancel and accent Authenticate. Preserve callbacks, prompt echo, identities, status and details. Native eye glyph and internal padding remain unchanged. No install, launch or service override. Build success does not establish visual or authentication acceptance. Review downstream Arch patches before deployment. Do not publish workstation paths or logs.
