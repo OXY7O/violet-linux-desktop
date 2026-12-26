@@ -170,3 +170,7 @@ ssh -N -T -o ExitOnForwardFailure=yes -L 127.0.0.1:5900:127.0.0.1:5900 operator@
 ```
 
 Connect the VNC viewer to 127.0.0.1 port 5900. Verify the server listener with `ss -ltnp 'sport = :5900'`, process with `pgrep -a -x wayvnc`, system health with `systemctl --failed` and memory with `free -h`. Confirm screen capture and keyboard/mouse control. Stop the temporary server with Ctrl+C. No persistent service, LAN listener, or SSH policy change is authorized by this step. Loopback binding is not isolation from other local users; do not leave an unauthenticated server running on an untrusted multi-user host. No raw runtime identifiers are published.
+
+## Temporary WayVNC server acceptance
+
+Process and TCP listener readback passed: loopback-only IPv4 port 5900, 20 FPS limit, automatic resizing disabled, no failed system units. System memory use was 837 MiB versus 830 MiB before launch; this is a system-wide observation, not isolated process overhead or active streaming performance. Swap use was zero. Client tunnel, capture and remote input acceptance remain pending. Keep the temporary server and tunnel open during testing; no persistent service or network exposure changes.
