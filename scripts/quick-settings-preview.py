@@ -783,6 +783,35 @@ class Panel(Gtk.Application):
                 if quiet:
                     GLib.idle_add(lambda: (scroll.get_vadjustment().set_value(position), False)[1])
                 return False
+            if name == "Ethernet":
+                groups = []
+                for device in nm.get_devices():
+                    if device.get_device_type() != NM.DeviceType.ETHERNET:
+                        continue
+                    state = device.get_state()
+                    connected = state == NM.DeviceState.ACTIVATED
+                    carrier = device.get_carrier()
+                    status = ("Connected" if connected else
+                              "Unmanaged" if state == NM.DeviceState.UNMANAGED else
+                              "Cable disconnected" if not carrier else
+                              "Connecting…" if NM.DeviceState.PREPARE <= state <= NM.DeviceState.SECONDARIES else
+                              "Disconnected")
+                    speed = device.get_speed()
+                    active = device.get_active_connection()
+                    rows = [(device.get_iface(), status + (f" · {speed} Mbps" if carrier and speed else ""),
+                             "network-wired-symbolic", connected)]
+                    if active:
+                        rows.append(("Connection", active.get_id(), "network-wired-symbolic"))
+                    for family, config in (("IPv4", device.get_ip4_config()), ("IPv6", device.get_ip6_config())):
+                        addresses = [f"{addr.get_address()}/{addr.get_prefix()}" for addr in config.get_addresses()] if config else []
+                        if addresses:
+                            rows.append((family, "\n".join(addresses), "network-wired-symbolic"))
+                    mac = device.get_hw_address()
+                    if mac:
+                        rows.append(("MAC address", mac, "network-wired-symbolic"))
+                    groups.append(("Ethernet interface", rows))
+                finish(groups or [("Ethernet interfaces", [("No Ethernet interface", "Unavailable", "network-wired-symbolic")])])
+                return
             def worker():
                 groups = []
                 if name == "Wi-Fi":
@@ -867,15 +896,7 @@ class Panel(Gtk.Application):
                     except (GLib.Error, OSError):
                         groups = [("Bluetooth", [("Service unavailable", "Unable to read BlueZ device state", "bluetooth-symbolic")])]
                 else:
-                    output = command("nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device", "status")
-                    rows = []
-                    for line in output.splitlines():
-                        fields = line.split(":", 2)
-                        if len(fields) == 3 and fields[1] == "ethernet":
-                            device, _, state = fields
-                            addresses = command("nmcli", "-g", "IP4.ADDRESS,IP6.ADDRESS", "device", "show", device)
-                            rows.append((device, state.capitalize() + (" · " + addresses.replace("\n", " · ") if addresses else ""), "network-wired-symbolic", state == "connected"))
-                    groups = [("Ethernet interfaces", rows or [("No interface reported", "Connection information unavailable", "network-wired-symbolic")])]
+                    groups = [("Ethernet interfaces", [("No interface reported", "Connection information unavailable", "network-wired-symbolic")])]
                 GLib.idle_add(finish, groups)
             threading.Thread(target=worker, daemon=True).start()
         win.connect("notify::visible", lambda window, *_: leave_details() if not window.get_visible() else None)
