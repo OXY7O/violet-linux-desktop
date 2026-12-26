@@ -55,3 +55,7 @@ Installed Mako supports per-application anchor, layer, timeout and progress hint
 ## OSD visual acceptance and integration candidate
 
 Operator confirmed all five preview notifications and 7/7 visual checks. Native Mako selected. Candidate helper serializes hardware changes, reads actual values, replaces one notification, and suppresses OSD on observed lock state while retaining original key flags. Lock-state checks are best-effort, not an authentication boundary; compositor lock isolation must be validated. Deployment preserves local settings and backs up affected files. Runtime acceptance pending, including rapid repeat, notification replacement, expired IDs, lock behavior and reboot. Hardware-specific brightness floor retained pending portability work.
+
+## OSD integration acceptance
+
+Operator confirmed 10/10 integration checks PASS, including actual values, mute feedback, repeat/replacement, dismissal, ordinary notification isolation and locked-session behavior. Title Case requested for OSD titles; text-only refinement staged. Reboot persistence remains pending under Phase 08.11.

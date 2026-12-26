@@ -23,10 +23,10 @@ id=$(notify-send -p -a OXY7-OSD -e -t 1500 -i audio-volume-high -h int:value:65 
 sleep 3
 notify-send -a OXY7-OSD -e -t 1500 -r "$id" -i display-brightness -h int:value:80 'Brightness 80%'
 sleep 3
-notify-send -a OXY7-OSD -e -t 1500 -i audio-volume-muted 'Speaker muted'
+notify-send -a OXY7-OSD -e -t 1500 -i audio-volume-muted 'Speaker Muted'
 sleep 3
-notify-send -a OXY7-OSD -e -t 1500 -i microphone-sensitivity-muted 'Microphone muted'
+notify-send -a OXY7-OSD -e -t 1500 -i microphone-sensitivity-muted 'Microphone Muted'
 sleep 3
-notify-send -a OXY7-Preview 'Ordinary notification' 'Existing placement and style should be unchanged.'
+notify-send -a OXY7-Preview 'Ordinary Notification' 'Existing placement and style should be unchanged.'
 sleep 5
 echo "OSD_PREVIEW_COMPLETE"

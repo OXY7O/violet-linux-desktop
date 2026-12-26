@@ -30,9 +30,9 @@ case "$kind" in
     if [[ $kind == speaker ]]; then target=@DEFAULT_AUDIO_SINK@; else target=@DEFAULT_AUDIO_SOURCE@; fi
     state=$(wpctl get-volume "$target")
     if [[ $kind == mic ]]; then
-      if [[ $state == *'[MUTED]'* ]]; then summary='Microphone muted'; icon=microphone-sensitivity-muted
-      else summary='Microphone active'; icon=microphone-sensitivity-high; fi
-    elif [[ $state == *'[MUTED]'* ]]; then summary='Speaker muted'; icon=audio-volume-muted
+      if [[ $state == *'[MUTED]'* ]]; then summary='Microphone Muted'; icon=microphone-sensitivity-muted
+      else summary='Microphone Active'; icon=microphone-sensitivity-high; fi
+    elif [[ $state == *'[MUTED]'* ]]; then summary='Speaker Muted'; icon=audio-volume-muted
     else
       value=$(awk '{printf "%d", $2*100+0.5}' <<< "$state")
       summary="Volume $value%"; icon=audio-volume-high
