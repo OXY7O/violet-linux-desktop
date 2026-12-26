@@ -1,0 +1,3 @@
+# ReGreet v7.2 GTK cursor candidate
+
+The environment-only cursor fix did not resolve the operator-reported oversized login cursor. ReGreet applies the GTK cursor theme and blink settings but does not explicitly apply size. Set native GTK cursor theme size to 24 in the private greeter build, retaining the existing root-owned logo and Cage environment. This is a candidate, not a confirmed root cause. Do not change PAM, the greeter account home, or Hyprland. The dconf warning in a diagnostic shell is not proof of the visual cause. Preserve previous release and backup. Test with physical console access; if still oversized, stop blind changes and inspect live Cage output scale and client versus compositor cursor behavior.
