@@ -6,7 +6,7 @@ A minimal, natural, violet-accented engineering workstation with reproducible co
 
 ## Status
 
-Base installation and network recovery in progress. Post-reboot networking, SSH and VPN compatibility remain unverified.
+Base installation, network recovery and SSH remote login completed (operator-assisted validation). Automatic Wi-Fi reconnect, SSH hardening, recovery testing and VPN compatibility remain pending.
 
 ## Getting started
 
@@ -14,6 +14,10 @@ Base installation and network recovery in progress. Post-reboot networking, SSH 
 2. Run the read-only assessment: `bash scripts/preflight.sh`.
 3. Read [First boot](docs/operations/first-boot.md) and [Network recovery](docs/operations/network-recovery.md).
 4. Validate the migration gates in [issue #1](https://github.com/OXY7O/violet-linux-desktop/issues/1).
+
+## Documentation workflow
+
+Record each implementation stage in English, including prerequisites, commands, troubleshooting, expected results, rollback or recovery guidance where applicable, and sanitized validation evidence. Update documentation alongside configuration changes. Distinguish observed results, operator confirmations and untested checks. Follow the [public repository policy](docs/security/public-repository-policy.md).
 
 ## Target architecture
 

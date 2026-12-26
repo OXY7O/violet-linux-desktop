@@ -4,6 +4,23 @@
 
 Recover an installed Arch Linux system that detects a wireless interface but lacks NetworkManager, iwd or wpa_supplicant. Use an Arch installation USB and arch-chroot to install missing packages without reinstalling, formatting or repartitioning.
 
+## 0. Diagnose the installed system
+
+Run locally before choosing recovery:
+
+```bash
+findmnt -no SOURCE,FSTYPE /
+ip -br link
+pacman -Q networkmanager iwd wpa_supplicant dhcpcd openssh git
+command -v iwctl
+command -v wpa_supplicant
+command -v nmcli
+lspci -nnk | grep -A 4 -Ei 'network|wireless'
+rfkill list
+```
+
+Some diagnostic utilities may be absent on a minimal installation. A detected wireless interface alone does not establish WPA authentication or internet connectivity. If blocked, unblock Wi-Fi with sudo rfkill unblock wifi (when available), and bring the detected interface up with sudo ip link set INTERFACE up. If no supplicant is installed, use a working wired connection, USB tethering, or the Live USB procedure below. Packages available on the ISO are not necessarily installed on the internal disk.
+
 ## 1. Boot the installation media
 
 Boot the official Arch ISO. The root@archiso prompt identifies the live environment, not the installed system. Do not run archinstall.
@@ -137,6 +154,13 @@ ssh operator@192.0.2.10
 
 Use the actual local account and address privately. Do not expose SSH to the internet. Follow the [first-boot guide](first-boot.md) for public-key authentication and subsequent hardening.
 
+From a Windows PowerShell terminal or MobaXterm, connect using the same SSH command. After login, run:
+
+```bash
+uname -r
+uptime
+```
+
 ## Validation checkpoint
 
 | Check | Status |
@@ -146,9 +170,16 @@ Use the actual local account and address privately. Do not expose SSH to the int
 | Root and auxiliary subvolumes mounted | PASS |
 | Package transaction and initramfs generation | PASS (observed console completion) |
 | NetworkManager and SSH enablement | PASS (observed symlink creation) |
-| Explicit package and enablement readback | PENDING |
-| Installed-system reboot | PENDING |
-| Persistent Wi-Fi and SSH runtime | PENDING |
+| Explicit package and enablement readback | PASS (console evidence) |
+| Kernel and initramfs present in boot directory | PASS |
+| Recursive unmount | PASS (no error observed) |
+| Installed-system reboot and local login | PASS |
+| NetworkManager and SSH runtime services | PASS (both active) |
+| Wi-Fi interface and IPv4 address | PASS |
+| DNS and internet connectivity | PASS (3/3 ICMP replies, zero packet loss) |
+| SSH remote login | PASS (operator confirmation) |
+| Wi-Fi automatic reconnect after another reboot | NOT TESTED |
+| SSH host fingerprint verification and key-only hardening | NOT VERIFIED |
 
 This checkpoint records a sanitized operator-assisted recovery, not a claim of complete workstation acceptance. Follow the [public repository policy](../security/public-repository-policy.md). Never publish raw screenshots, actual network identifiers, UUIDs, credentials or machine-specific inventory.
 

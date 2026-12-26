@@ -59,4 +59,4 @@ Set up SSH public-key authentication and test a second session before disabling 
 - SSH active, LAN connection verified.
 - Public-key authentication and hardening pending until tested.
 
-Follow the public repository data handling policy. Publish only sanitized status.
+See the [network recovery validation checkpoint](network-recovery.md#validation-checkpoint) for the recorded bootstrap results. Follow the public repository data handling policy. Publish only sanitized status.
