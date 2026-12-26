@@ -6,7 +6,7 @@ from pathlib import Path
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
 gi.require_version("NM", "1.0")
-from gi.repository import Gtk, Gdk, Gtk4LayerShell as Layer, NM, GLib
+from gi.repository import Gtk, Gdk, Gtk4LayerShell as Layer, NM, GLib, Gio
 
 def command(*args):
     try:
@@ -525,15 +525,42 @@ class Panel(Gtk.Application):
                 if name == "Wi-Fi":
                     return
                 elif name == "Bluetooth":
-                    adapter = command("bluetoothctl", "show")
-                    powered = "Powered: yes" in adapter
-                    devices = command("bluetoothctl", "devices", "Paired")
-                    rows = []
-                    for line in devices.splitlines():
-                        parts = line.split(maxsplit=2)
-                        if len(parts) == 3 and parts[0] == "Device":
-                            rows.append((parts[2], "Paired", "bluetooth-symbolic"))
-                    groups = [("Adapter", [("Bluetooth", "Enabled" if powered else "Disabled" if "Powered: no" in adapter else "Unavailable", "bluetooth-symbolic", powered)]), ("Paired devices", rows or [("No paired devices reported", "Discovery is not active", "bluetooth-symbolic")])]
+                    try:
+                        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+                        reply = bus.call_sync(
+                            "org.bluez", "/", "org.freedesktop.DBus.ObjectManager",
+                            "GetManagedObjects", None, None,
+                            Gio.DBusCallFlags.NONE, 3000, None)
+                        objects = reply.unpack()[0]
+                        adapters = {path: interfaces["org.bluez.Adapter1"]
+                                    for path, interfaces in objects.items()
+                                    if "org.bluez.Adapter1" in interfaces}
+                        powered = {path for path, props in adapters.items()
+                                   if props.get("Powered", False)}
+                        groups = []
+                        if not powered:
+                            groups = [("Adapter", [("Bluetooth",
+                                "Disabled" if adapters else "Unavailable",
+                                "bluetooth-symbolic")])]
+                        else:
+                            connected, paired, available = [], [], []
+                            for interfaces in objects.values():
+                                props = interfaces.get("org.bluez.Device1")
+                                if not props or props.get("Adapter") not in powered:
+                                    continue
+                                title = props.get("Alias") or props.get("Name") or props.get("Address") or "Unknown device"
+                                if props.get("Connected"):
+                                    connected.append((title, "Connected", "bluetooth-symbolic", True))
+                                elif props.get("Paired"):
+                                    paired.append((title, "Paired · Disconnected", "bluetooth-symbolic"))
+                                else:
+                                    available.append((title, "Previously discovered", "bluetooth-symbolic"))
+                            groups = [
+                                ("Connected devices", connected or [("No connected devices", "Bluetooth enabled", "bluetooth-symbolic")]),
+                                ("Paired devices", paired or [("No disconnected paired devices", "", "bluetooth-symbolic")]),
+                                ("Discovered devices", available or [("No discovered devices", "Live scanning not yet enabled", "bluetooth-symbolic")])]
+                    except (GLib.Error, OSError):
+                        groups = [("Bluetooth", [("Service unavailable", "Unable to read BlueZ device state", "bluetooth-symbolic")])]
                 else:
                     output = command("nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device", "status")
                     rows = []
