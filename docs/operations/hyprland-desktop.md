@@ -133,3 +133,22 @@ free -h
 ```
 
 Evaluate WayVNC only after checking live compositor protocol support for screen capture and virtual input. Proposed transport is loopback-only VNC through authenticated SSH forwarding, not a LAN-exposed listener. No remote desktop service is installed or enabled by this step. Compatibility remains unverified. Do not publish raw session identifiers or private network details.
+
+## Initial runtime and remote desktop qualification
+
+Initial graphical output and live compositor instance discovery passed. Memory use remained below 1 GiB with no swap use. Input, renderer and full desktop acceptance remain pending. WayVNC and wayland-utils were available from official extra. Review the full transaction before installing; stop for unexpected replacements or kernel changes requiring a fresh paired checkpoint.
+
+```bash
+sudo pacman -Syu --needed wayvnc wayland-utils
+# Substitute the live Wayland socket name reported by hyprctl instances.
+export WAYLAND_DISPLAY=wayland-1
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+test -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" && echo WAYLAND_SOCKET=PASS
+wayland-info | grep -Ei 'screencopy|virtual_pointer|virtual_keyboard|image_copy_capture|image_capture_source|ext_output'
+wayvnc --help
+hyprctl -i 0 monitors
+hyprctl -i 0 configerrors
+hyprctl -i 0 systeminfo
+```
+
+The example assumes a single live compositor instance and the indicated socket name. Inspect actual protocol availability before starting WayVNC. Use loopback-only binding and SSH forwarding; do not expose VNC to LAN. Installation and remote input/capture are not yet accepted. Sanitize system information before publishing.
