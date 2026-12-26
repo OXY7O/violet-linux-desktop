@@ -57,3 +57,7 @@ Operator reports delay persists after CSS-only change. Prewarm a temporary sessi
 ## Visibility-driven indicator refresh
 
 Operator reports panel appears on click but indicator background lags. Replace one-second custom module polling with Waybar signal 12, emitted after visibility marker update. Disable redundant click-triggered refresh and explicitly disable transitions for all indicator states. Signal delivery and actual pointer hover latency remain unverified; no changes to panel layout or controls. Preview only.
+
+## Responsiveness acceptance
+
+Operator confirmed v7 feels smooth after visibility-driven Waybar refresh. Subjective responsiveness accepted; numerical latency and resource usage not measured. Preserve resident architecture and signal-based indicator updates. Next: outside dismissal, lock/logout lifecycle and preview restoration verification before persistent deployment. No further animation changes required at this stage.
