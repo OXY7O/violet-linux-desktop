@@ -21,8 +21,9 @@
     "clock"
   ],
   "custom/brand": {
-    "format": "OXY7",
-    "tooltip": false
+    "format": " ",
+    "tooltip": false,
+    "on-click": "fuzzel"
   },
   "hyprland/workspaces": {
     "format": "{id}",
