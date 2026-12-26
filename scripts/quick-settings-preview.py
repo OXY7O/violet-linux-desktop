@@ -1767,8 +1767,20 @@ class Panel(Gtk.Application):
                 ("Logout", "End Current Session", "system-log-out-symbolic", ("hyprctl", "dispatch", "exit")),
                 ("Restart", "Restart Computer", "system-reboot-symbolic", ("systemctl", "reboot")),
                 ("Shutdown", "Power Off Computer", "system-shutdown-symbolic", ("systemctl", "poweroff"))):
-                card(name, subtitle, icon, method=name,
-                     callback=lambda *_, n=name, a=args: session_action(n, a))
+                button = Gtk.Button()
+                button.add_css_class("tile")
+                row = Gtk.Box(spacing=10)
+                image = Gtk.Image.new_from_icon_name(icon)
+                image.set_pixel_size(18)
+                tint_icon(image, "#ffffff")
+                row.append(image)
+                label = Gtk.Label(label=name, xalign=0, hexpand=True)
+                row.append(label)
+                row.append(navigation_chevron())
+                button.set_child(row)
+                button.set_tooltip_text(subtitle)
+                button.connect("clicked", lambda *_, n=name, a=args: session_action(n, a))
+                detail_body.append(button)
         power.connect("clicked", power_details)
         session_row.attach(power, 1, 0, 1, 1)
         def render_audio(output):
