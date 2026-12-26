@@ -76,3 +76,40 @@ sudo grep -E '^[[:space:]]*set default=' /boot/grub/grub.cfg
 ```
 
 Review the generated default and both entries before rebooting. Use the local console to select LTS manually for qualification, then reboot to the primary default. After each boot check uname -r, systemctl --failed, NetworkManager and sshd active status, internet connectivity and independent SSH key login. Keep the installation USB available. Do not remove either kernel. Default selection and runtime tests remain pending. An os-prober warning is not a blocker for a confirmed single-OS installation; a generated firmware settings entry does not establish actual firmware boot mode.
+
+## Explicit default validation and LTS boot qualification
+
+Generated GRUB syntax and explicit primary kernel default: PASS. The conditional next_entry assignment is normal. Runtime boot selection remains unverified.
+
+With physical console access, inspect the GRUB environment and optionally request a one-time LTS boot:
+
+```bash
+sudo grub-editenv /boot/grub/grubenv list
+sudo grub-reboot "Advanced options for Arch Linux>Arch Linux, with Linux linux-lts"
+sudo grub-editenv /boot/grub/grubenv list
+```
+
+Verify next_entry matches the intended LTS entry. If the environment is unavailable or the command fails, use manual GRUB menu selection instead. A successful environment write from Linux does not prove GRUB can clear next_entry at boot. Keep console access and check the environment after boot; if next_entry remains, clear it with sudo grub-editenv /boot/grub/grubenv unset next_entry before testing the permanent default.
+
+```bash
+sudo reboot
+```
+
+Reconnect using the enrolled SSH key and run:
+
+```bash
+uname -r
+if [ -d /sys/firmware/efi ]; then echo UEFI; else echo "Legacy BIOS"; fi
+systemctl --failed
+systemctl is-active NetworkManager sshd
+ping -c 3 archlinux.org
+findmnt -no FSTYPE,OPTIONS /
+sudo btrfs device stats /
+zramctl
+swapon --show
+lspci -nnk | grep -A 3 -Ei 'vga|3d|display'
+sudo sshd -T | grep -Ei '^(permitrootlogin|pubkeyauthentication|passwordauthentication) '
+sudo grub-editenv /boot/grub/grubenv list
+```
+
+Confirm the running kernel is LTS, network reconnects without manual intervention, and storage, swap and SSH remain functional. Review results before the second reboot. Both runtime boot tests remain pending.
