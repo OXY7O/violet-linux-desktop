@@ -1,0 +1,3 @@
+# Native Violet Hyprtoolkit theme
+
+Use the documented palette keys at https://wiki.hypr.land/hypr-ecosystem/user/hyprtoolkit/ . Deploy with `bash scripts/deploy-hyprtoolkit.sh`. Close any pending authentication prompt before testing. Open a new graphical prompt using `kitty --hold pkexec --disable-internal-agent /usr/bin/id -u` from the graphical session. Test cancellation first, then successful authentication. No changes to authorization policy, PAM or agent executable. Theme installation is not visual acceptance. A custom shield element is not a documented palette feature. Restore the backup or remove the newly created config to roll back. The shared palette affects other Hyprtoolkit applications.
