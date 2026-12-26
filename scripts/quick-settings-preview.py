@@ -49,6 +49,7 @@ class Panel(Gtk.Application):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         box.add_css_class("panel")
         stack = Gtk.Stack()
+        stack.set_vhomogeneous(False)
         stack.set_transition_type(Gtk.StackTransitionType.NONE)
         stack.add_named(box, "overview")
         win.set_child(stack)
@@ -91,6 +92,8 @@ class Panel(Gtk.Application):
             clear_details()
             stack.set_visible_child_name("overview")
         def clear_details():
+            scroll.set_min_content_height(220)
+            detail_body.set_spacing(8)
             while detail_body.get_first_child():
                 child = detail_body.get_first_child()
                 if isinstance(child, Gtk.PasswordEntry):
@@ -184,6 +187,8 @@ class Panel(Gtk.Application):
                 wifi_refresh_button.set_sensitive(False)
                 clear_details()
                 wifi_refresh_button.set_visible(False)
+                scroll.set_min_content_height(0)
+                detail_body.set_spacing(6)
                 scroll.get_vadjustment().set_value(0)
                 network_title = Gtk.Label(label=name, xalign=0, wrap=True, max_width_chars=28)
                 network_title.add_css_class("auth-title")
@@ -197,7 +202,10 @@ class Panel(Gtk.Application):
                 auto = Gtk.CheckButton(label="Connect automatically", active=True)
                 auto.add_css_class("auth-auto")
                 detail_body.append(auto)
-                section("Changing Wi-Fi may interrupt SSH or remote desktop.")
+                warning = Gtk.Label(label="Switching Wi-Fi may interrupt access.", xalign=0)
+                warning.add_css_class("muted")
+                warning.set_tooltip_text("Changing Wi-Fi may interrupt SSH or remote desktop.")
+                detail_body.append(warning)
                 status = Gtk.Label(xalign=0, wrap=True, max_width_chars=30)
                 status.add_css_class("muted")
                 status.set_visible(False)
