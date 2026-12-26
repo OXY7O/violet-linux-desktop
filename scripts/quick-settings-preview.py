@@ -1271,7 +1271,7 @@ class Panel(Gtk.Application):
             args=("wpctl","set-volume","-l","1","@DEFAULT_AUDIO_SINK@",f"{value}%") if name=="Volume" else ("brightnessctl","-d","intel_backlight","set",f"{max(5,value)}%")
             try:
                 subprocess.run(args, check=True, timeout=2, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                footer.set_text("Audio & Brightness Controls")
+                footer.set_text("")
             except (OSError, subprocess.SubprocessError):
                 footer.set_text(f"{name} Update Failed")
             return False
@@ -1337,7 +1337,9 @@ class Panel(Gtk.Application):
             box.append(row)
             bars[name]=(bar,label)
             handlers[name]=bar.connect("value-changed",changed,name)
-        footer=Gtk.Label(label="Audio & Brightness Controls", xalign=0)
+        footer=Gtk.Label(label="", xalign=0)
+        footer.set_visible(False)
+        footer.connect("notify::label", lambda widget, *_: widget.set_visible(bool(widget.get_text())))
         footer.add_css_class("muted")
         box.append(footer)
         def render_audio(output):
@@ -1388,7 +1390,7 @@ class Panel(Gtk.Application):
                 nonlocal audio_busy
                 audio_busy = False
                 render_audio(output)
-                footer.set_text("Audio & Brightness Controls" if ok else "Audio Update Failed")
+                footer.set_text("" if ok else "Audio Update Failed")
                 return False
             def worker():
                 try:
@@ -1448,7 +1450,7 @@ class Panel(Gtk.Application):
                     wifi()
                 else:
                     show_bt(actual)
-                footer.set_text("Audio & Brightness Controls" if ok and radio[name] == target else f"{name} Update Failed")
+                footer.set_text("" if ok and radio[name] == target else f"{name} Update Failed")
                 return False
             def worker():
                 args = ("nmcli", "radio", "wifi", "on" if target else "off") if name == "Wi-Fi" else ("bluetoothctl", "power", "on" if target else "off")
