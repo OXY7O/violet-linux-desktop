@@ -95,3 +95,26 @@ echo "CONFIG_VERIFY_EXIT=$?"
 ```
 
 Inspect the actual example before authoring portable configs/hypr/hyprland.lua and optional modules. Proposed visual defaults: dwindle, inner gaps 5, outer gaps 10, border 2, rounding 6, scale 1, seven workspaces, no blur, shadows or animations. Validate syntax before local launch. No personal identifiers or device-specific selectors in public configuration. Runtime compatibility and default configuration validation remain pending.
+
+## Native example acceptance and first launch
+
+The installed Lua example returned config ok and exit zero. An offline IPC socket warning was observed; live IPC remains untested. The native launcher and luac were available. Repository foundation files are configs/hypr/hyprland.lua and configs/kitty/kitty.conf. Their APIs are derived from the installed example; custom offline and runtime validation remain pending. Workspace names are logical assignments, not persistent named workspace rules. Background color is applied to Kitty; desktop wallpaper is deferred.
+
+Clone the feature branch into a new directory, validate the exact checked-out configuration, then install only if destination files do not already exist. Do not overwrite existing user configuration. Run as the ordinary user, not root.
+
+```bash
+git clone --branch feat/arch-migration-foundation --single-branch https://github.com/OXY7O/violet-linux-desktop.git "$HOME/violet-linux-desktop"
+cd "$HOME/violet-linux-desktop"
+git rev-parse HEAD
+luac -p configs/hypr/hyprland.lua
+Hyprland --verify-config --config "$PWD/configs/hypr/hyprland.lua"
+```
+
+After both validators pass, run:
+
+```bash
+cd "$HOME/violet-linux-desktop"
+( set -eu; test ! -e "$HOME/.config/hypr/hyprland.lua"; test ! -e "$HOME/.config/kitty/kitty.conf"; install -Dm644 configs/hypr/hyprland.lua "$HOME/.config/hypr/hyprland.lua"; install -Dm644 configs/kitty/kitty.conf "$HOME/.config/kitty/kitty.conf" )
+```
+
+Log in physically at a local TTY as the ordinary user. Check `loginctl show-session "$XDG_SESSION_ID" -p Active -p Remote -p Seat` (expected yes, no, seat0). Run `start-hyprland`. Open Kitty with Super+Enter, test input and workspace switching, and run `hyprctl monitors`, `hyprctl configerrors`, `eglinfo -B` and `free -h` in the graphical terminal. Exit with Super+Shift+E. If launch fails, return to a local TTY using Ctrl+Alt+F2 and inspect sanitized crash evidence; do not force software rendering or change device permissions. Keep SSH available. No display manager or automatic startup yet.
