@@ -51,3 +51,5 @@ hl.window_rule({
     border_color = "rgba(383943ff) rgba(383943ff)",
     rounding = 8,
 })
+
+hl.bind(mod .. " + L", hl.dsp.exec_cmd("hyprlock --grace 0"))
