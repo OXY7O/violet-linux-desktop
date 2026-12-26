@@ -1,0 +1,3 @@
+# Desktop cleanup and authentication appearance
+
+Operator requested removal of Thunar, a consistent Nautilus launcher icon and a more polished Polkit dialog with a security icon. Run `bash scripts/discover-desktop-cleanup.sh` to inspect the package removal transaction, desktop entry icon name and installed agent resources. Review dependencies before removing packages. Do not modify PAM, authorization rules or packaged agent binaries. Determine supported appearance customization before changing the dialog. Graphical prompt appearance observed; successful authentication and cancellation remain pending. Do not publish raw screenshots or personal paths.
