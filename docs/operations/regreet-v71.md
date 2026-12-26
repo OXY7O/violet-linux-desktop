@@ -1,0 +1,3 @@
+# ReGreet v7.1 regression fix
+
+Operator reported successful graphical login and all five desktop services active, with zero failed system and user units. Logo access failed under greeter because the compiled asset path pointed into a private home directory. Rebuild with a stable root-owned shared logo path. Set XCURSOR_THEME=Adwaita and XCURSOR_SIZE=24 only for the Cage greeter command. Preserve prior release and configuration backup. Do not restart greetd during a live desktop session. Reboot with physical access, verify logo and cursor visually, then validate logout. Cursor fix is a candidate pending visual confirmation. No PAM or Hyprland changes.
