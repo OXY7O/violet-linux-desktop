@@ -928,15 +928,15 @@ class Panel(Gtk.Application):
                         current = properties.get("ActiveProfile")
                         rows = []
                         for profile, title, subtitle, icon, color in (
-                            ("power-saver", "Power Saver", "Reduce Power Consumption", "power-profile-power-saver-symbolic", "#4ade80"),
-                            ("balanced", "Balanced", "Balance Performance and Battery Life", "power-profile-balanced-symbolic", "#a78bfa"),
-                            ("performance", "Performance", "Prioritize System Performance", "power-profile-performance-symbolic", "#fbbf24")):
+                            ("power-saver", "Power Saver", "Save Battery Power", "power-profile-power-saver-symbolic", "#4ade80"),
+                            ("balanced", "Balanced", "Balanced Power Usage", "power-profile-balanced-symbolic", "#a78bfa"),
+                            ("performance", "Performance", "Maximum Performance", "power-profile-performance-symbolic", "#fbbf24")):
                             if profile not in available:
                                 continue
                             active = profile == current
                             if profile == "performance" and properties.get("PerformanceDegraded"):
                                 subtitle += " · Limited"
-                            rows.append((title, subtitle + (" · Active" if active else ""), icon, active,
+                            rows.append((title, ("Active" + (" · Limited" if profile == "performance" and properties.get("PerformanceDegraded") else "")) if active else subtitle, icon, active,
                                          None, None if active else "Select",
                                          lambda _, value=profile: set_power_profile(value), color))
                         groups.append(("Power Profile", rows or [("Unavailable", "No Supported Power Profiles", "dialog-information-symbolic")]))
