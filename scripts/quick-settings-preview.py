@@ -1600,7 +1600,153 @@ class Panel(Gtk.Application):
         footer.set_visible(False)
         footer.connect("notify::label", lambda widget, *_: widget.set_visible(bool(widget.get_text())))
         footer.add_css_class("muted")
-        box.append(footer)
+        controls = Gtk.Grid(column_spacing=6, column_homogeneous=True)
+        box.insert_child_after(controls, footer.get_prev_sibling())
+        quick_buttons = {}
+        quick_busy = False
+        inhibitor = None
+        airplane_previous = None
+        def quick_button(name, icon, callback):
+            button = Gtk.Button()
+            button.add_css_class("tile")
+            content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            image = Gtk.Image.new_from_icon_name(icon)
+            tint_icon(image, "#ffffff")
+            content.append(image)
+            content.append(Gtk.Label(label=name))
+            button.set_child(content)
+            button.connect("clicked", callback)
+            return button
+        def quick_state(name, active):
+            button = quick_buttons[name]
+            (button.add_css_class if active else button.remove_css_class)("active")
+        def quick_run(action, finish):
+            nonlocal quick_busy
+            if quick_busy:
+                return
+            quick_busy = True
+            def done(result):
+                nonlocal quick_busy
+                quick_busy = False
+                finish(result)
+                return False
+            def worker():
+                try:
+                    result = action()
+                except (OSError, subprocess.SubprocessError, ValueError):
+                    result = None
+                GLib.idle_add(done, result)
+            threading.Thread(target=worker, daemon=True).start()
+        def checked(*args):
+            return subprocess.check_output(args, text=True, timeout=10, stderr=subprocess.DEVNULL).strip()
+        def airplane(*_):
+            def action():
+                before = (checked("nmcli", "radio", "wifi"), checked("bluetoothctl", "show"))
+                if airplane_previous is None:
+                    if before[0] not in ("enabled", "disabled") or "Powered:" not in before[1]:
+                        raise ValueError("Radio state unavailable")
+                    saved = (before[0] == "enabled", "Powered: yes" in before[1])
+                    try:
+                        checked("nmcli", "radio", "wifi", "off")
+                        checked("bluetoothctl", "power", "off")
+                    except (OSError, subprocess.SubprocessError):
+                        checked("nmcli", "radio", "wifi", "on" if saved[0] else "off")
+                        raise
+                    return (True, saved)
+                checked("nmcli", "radio", "wifi", "on" if airplane_previous[0] else "off")
+                checked("bluetoothctl", "power", "on" if airplane_previous[1] else "off")
+                return (False, None)
+            def finish(result):
+                nonlocal airplane_previous
+                if result is None:
+                    footer.set_text("Airplane Mode Update Failed")
+                    return
+                active, airplane_previous = result
+                quick_state("Airplane", active)
+                wifi()
+                refresh_bt()
+                footer.set_text("")
+            quick_run(action, finish)
+        def dnd(*_):
+            def action():
+                modes = checked("makoctl", "mode").splitlines()
+                checked("makoctl", "mode", "-r" if "dnd" in modes else "-a", "dnd")
+                return "dnd" in checked("makoctl", "mode").splitlines()
+            def finish(result):
+                if result is None:
+                    footer.set_text("Do Not Disturb Update Failed")
+                else:
+                    quick_state("DND", result)
+                    footer.set_text("")
+            quick_run(action, finish)
+        def keep_awake(*_):
+            nonlocal inhibitor
+            if inhibitor is not None:
+                inhibitor.close(None)
+                inhibitor = None
+                quick_state("Keep Awake", False)
+                return
+            try:
+                bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+                result, fds = bus.call_with_unix_fd_list_sync(
+                    "org.freedesktop.login1", "/org/freedesktop/login1",
+                    "org.freedesktop.login1.Manager", "Inhibit",
+                    GLib.Variant("(ssss)", ("idle:sleep", "Violet", "Keep Awake", "block")),
+                    GLib.VariantType.new("(h)"), Gio.DBusCallFlags.NONE, 2000, None, None)
+                import os
+                fd = fds.get(result.unpack()[0])
+                inhibitor = Gio.UnixInputStream.new(fd, True)
+                quick_state("Keep Awake", True)
+                footer.set_text("")
+            except (GLib.Error, OSError, AttributeError):
+                footer.set_text("Keep Awake Unavailable")
+        for index, (name, icon, callback) in enumerate((
+            ("Airplane", "airplane-mode-symbolic", airplane),
+            ("DND", "notifications-disabled-symbolic", dnd),
+            ("Keep Awake", "weather-clear-symbolic", keep_awake))):
+            button = quick_button(name, icon, callback)
+            quick_buttons[name] = button
+            controls.attach(button, index, 0, 1, 1)
+        def refresh_dnd():
+            if win.get_visible() and not quick_busy:
+                def finish(result):
+                    if result is not None:
+                        quick_state("DND", result)
+                quick_run(lambda: "dnd" in checked("makoctl", "mode").splitlines(), finish)
+            return True
+        GLib.timeout_add_seconds(3, refresh_dnd)
+        session_row = Gtk.Grid(column_spacing=4, column_homogeneous=True)
+        box.insert_child_after(session_row, controls)
+        def session_action(name, args, confirm=True):
+            def launch():
+                def finish(result):
+                    if result is None:
+                        footer.set_text(name + " Failed")
+                quick_run(lambda: checked(*args), finish)
+            if not confirm:
+                try:
+                    subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    win.hide()
+                except OSError:
+                    footer.set_text(name + " Failed")
+                return
+            dialog = Gtk.MessageDialog(transient_for=win, modal=True,
+                                       text=name + "?", secondary_text="Confirm Session Action")
+            dialog.add_button("Cancel", Gtk.ResponseType.CANCEL)
+            dialog.add_button(name, Gtk.ResponseType.OK)
+            def response(widget, code):
+                widget.destroy()
+                if code == Gtk.ResponseType.OK:
+                    launch()
+            dialog.connect("response", response)
+            dialog.present()
+        for index, (name, icon, args, confirm) in enumerate((
+            ("Lock", "system-lock-screen-symbolic", ("hyprlock",), False),
+            ("Suspend", "weather-clear-night-symbolic", ("systemctl", "suspend"), True),
+            ("Logout", "system-log-out-symbolic", ("hyprctl", "dispatch", "exit"), True),
+            ("Restart", "system-reboot-symbolic", ("systemctl", "reboot"), True),
+            ("Shutdown", "system-shutdown-symbolic", ("systemctl", "poweroff"), True))):
+            session_row.attach(quick_button(name, icon, lambda *_, n=name, a=args, c=confirm: session_action(n, a, c)), index, 0, 1, 1)
         def render_audio(output):
             nonlocal audio_muted
             try:
@@ -1901,7 +2047,7 @@ class Panel(Gtk.Application):
                 if path not in devices:
                     device, handlers = ethernet_handlers.pop(path)
                     for handler in handlers:
-                        device.disconnect(handler)
+                        device.handler_disconnect(handler)
             for path, device in devices.items():
                 if path not in ethernet_handlers:
                     handlers = [device.connect("notify::" + prop, ethernet_event)
