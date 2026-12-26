@@ -4,8 +4,8 @@ hl.env("XCURSOR_SIZE", "24")
 hl.env("HYPRCURSOR_SIZE", "24")
 hl.config({
     general = {
-        gaps_in = 5, gaps_out = 10, float_gaps = 10, border_size = 2,
-        col = { active_border = { colors = {"rgba(8b5cf6ff)"}, angle = 0 },
+        gaps_in = 5, gaps_out = 10, float_gaps = 10, border_size = 1,
+        col = { active_border = { colors = {"rgba(555660ff)"}, angle = 0 },
                 inactive_border = "rgba(383943ff)" },
         resize_on_border = true, allow_tearing = false, layout = "dwindle",
     },
