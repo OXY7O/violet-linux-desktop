@@ -37,3 +37,22 @@ sudo pacman -Syu --needed mesa mesa-utils libva-intel-driver libva-utils wayland
 ```
 
 Review the transaction at the confirmation prompt before accepting. If kernel or boot-changing packages are included, decline and create a fresh coordinated recovery checkpoint before proceeding. If declining after repository synchronization, do not install packages using a partial upgrade; resume with a full system upgrade. Package availability and transaction execution remain pending. Do not publish raw hardware identifiers or logs.
+
+## Installation evidence and renderer qualification
+
+Operator output showed successful initramfs generation for both existing kernel versions and the fontconfig cache update hook. Complete package readback and hardware acceleration remain pending. Preserve the earlier paired checkpoint; regenerated boot artifacts may differ from it.
+
+```bash
+pacman -Q mesa mesa-utils libva-intel-driver libva-utils wayland wireless-regdb
+ls -lh /usr/lib/dri/crocus_dri.so /usr/lib/dri/i965_drv_video.so
+pacman -Q linux linux-lts intel-ucode
+systemctl --failed
+EGL_PLATFORM=surfaceless eglinfo -B
+vainfo --display drm --device /dev/dri/renderD128
+ls -lh /boot/vmlinuz* /boot/initramfs*
+sudo grub-script-check /boot/grub/grub.cfg && echo GRUB_SYNTAX=PASS
+sudo snapper -c root list
+sudo btrfs device stats /
+```
+
+Adjust the render node to the discovered device on other installations. Expect Crocus hardware rendering and legacy i965 VA-API support; inspect surfaceless and device EGL results rather than treating absent X11 or Wayland sessions as GPU failures. Software-only rendering is not acceptance. GBM and local compositor qualification remain separate. Do not reboot or install the compositor until evidence is reviewed. Do not publish raw hardware or runtime logs.
