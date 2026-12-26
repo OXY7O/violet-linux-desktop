@@ -35,3 +35,6 @@ for i = 1, 7 do
 end
 hl.bind(mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
+
+hl.bind(mod .. " + Space", hl.dsp.exec_cmd("fuzzel"))
+hl.bind(mod .. " + E", hl.dsp.exec_cmd("thunar"))

@@ -235,3 +235,17 @@ systemctl --failed
 ```
 
 Review package transactions before confirmation. Discover installed configuration interfaces before authoring wallpaper and launcher settings. No persistent service changes or private identifiers published.
+
+## Typography acceptance and launcher foundation
+
+Both intended fonts resolved successfully, all nine desktop packages were installed, and no failed system units were reported. Hyprland session target binds to graphical-session.target. Fuzzel supports offline config validation. Hyprpaper ships no example identified by the package listing; wallpaper configuration remains pending. New Fuzzel and Mako configurations, Kitty font and Hyprland launcher bindings are tracked in Git. Validate and back up existing deployed files before replacement. No persistent services yet.
+
+```bash
+cd "$HOME/violet-linux-desktop"
+git pull --ff-only
+fuzzel --check-config --config="$PWD/configs/fuzzel/fuzzel.ini"
+luac -p configs/hypr/hyprland.lua
+Hyprland --verify-config --config "$PWD/configs/hypr/hyprland.lua"
+```
+
+After validators pass, back up existing user configs and install the four repository files under their corresponding ~/.config paths. Reload with hyprctl -i 0 reload, check configerrors, and open a new Kitty window. Start Mako preview with systemd-run --user --unit=oxy7-mako-preview --collect mako. Test notifications with notify-send if installed. Verify launcher and file manager shortcuts. Wallpaper and persistent lifecycle integration are deferred.
