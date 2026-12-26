@@ -56,3 +56,7 @@ sudo btrfs device stats /
 ```
 
 Adjust the render node to the discovered device on other installations. Expect Crocus hardware rendering and legacy i965 VA-API support; inspect surfaceless and device EGL results rather than treating absent X11 or Wayland sessions as GPU failures. Software-only rendering is not acceptance. GBM and local compositor qualification remain separate. Do not reboot or install the compositor until evidence is reviewed. Do not publish raw hardware or runtime logs.
+
+## Hardware acceleration acceptance
+
+All six selected packages were present. EGL surfaceless and hardware device initialization reported native Intel rendering, OpenGL 4.2, OpenGL ES 3.0 and EGL 1.5. The legacy i965 VA-API driver initialized successfully and advertised H.264 and MPEG-2 decode/encode, VC-1 and JPEG decode. Actual media playback is untested. A separate software renderer was enumerated; hardware rendering was independently observed. GBM card access was denied in the remote session; local active seat qualification remains pending. Do not weaken DRM permissions to bypass seat management. Both kernel versions remained unchanged, initramfs was regenerated, GRUB syntax passed, no failed units were reported and Btrfs counters remained zero. Hardware graphics qualification: PASS; compositor and local GBM/KMS qualification pending.
