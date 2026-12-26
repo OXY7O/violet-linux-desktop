@@ -50,3 +50,18 @@ button.split-more:focus-visible { outline: 1px solid #a78bfa; outline-offset: -2
 button.network-action { background: #403354; color: #d4c1ff; font-size: 11px; padding: 4px 8px; min-height: 24px; min-width: 0; }
 button.network-action:hover { background: #594477; }
 button.network-action:focus-visible { outline: 1px solid #a78bfa; }
+
+window.violet scrollbar.vertical { background: transparent; border: none; min-width: 6px; }
+window.violet scrollbar.vertical trough { background: transparent; border: none; min-width: 6px; }
+window.violet scrollbar.vertical slider { background: #55515f; border: none; border-radius: 4px; min-width: 4px; min-height: 24px; margin: 1px; }
+window.violet scrollbar.vertical slider:hover { background: #9380b6; }
+.auth-title { font-size: 14px; font-weight: 600; }
+window.violet entry.auth-password { background: #292a32; color: #e5e7eb; border: 1px solid #45434f; border-radius: 7px; padding: 6px 9px; box-shadow: none; }
+window.violet entry.auth-password:focus-within { border-color: #a78bfa; }
+window.violet checkbutton.auth-auto check { background: #292a32; border: 1px solid #55515f; border-radius: 4px; box-shadow: none; }
+window.violet checkbutton.auth-auto check:checked { background: #7950ce; color: white; border-color: #7950ce; }
+button.auth-action { padding: 5px 12px; min-height: 24px; min-width: 52px; background: #30313b; border-radius: 6px; }
+button.auth-action:hover { background: #41424d; }
+button.auth-primary { background: #7950ce; color: white; }
+button.auth-primary:hover { background: #8b5cf6; }
+button.auth-action:focus-visible { outline: 1px solid #c4b5fd; outline-offset: -2px; }
