@@ -834,6 +834,32 @@ class Panel(Gtk.Application):
                     pass
                 GLib.idle_add(finish, ok)
             threading.Thread(target=worker, daemon=True).start()
+        audio_device_busy = False
+        def audio_details_visible():
+            return win.get_visible() and stack.get_visible_child_name() == "details" and detail_title.get_text() == "Audio"
+        def audio_device_action(kind, target, mute=False):
+            nonlocal audio_device_busy
+            if audio_device_busy or not audio_details_visible():
+                return
+            audio_device_busy = True
+            clear_details()
+            section("Updating Audio…")
+            def finish(ok):
+                nonlocal audio_device_busy
+                audio_device_busy = False
+                refresh_audio()
+                if audio_details_visible():
+                    open_details(None, "Audio", message="" if ok else "Audio Update Failed")
+                return False
+            def worker():
+                args = ("pactl", "set-source-mute", target, "toggle") if mute else ("pactl", "set-default-" + kind, target)
+                try:
+                    subprocess.run(args, check=True, timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    ok = True
+                except (OSError, subprocess.SubprocessError):
+                    ok = False
+                GLib.idle_add(finish, ok)
+            threading.Thread(target=worker, daemon=True).start()
         def open_details(_, name, scan=False, message="", quiet=False):
             nonlocal bt_cancel, ethernet_confirm, ethernet_snapshot, power_reads
             ethernet_confirm = False
@@ -878,6 +904,9 @@ class Panel(Gtk.Application):
                 if quiet:
                     GLib.idle_add(lambda: (scroll.get_vadjustment().set_value(position), False)[1])
                 return False
+            if name == "Audio" and audio_device_busy:
+                section("Updating Audio…")
+                return
             if name == "Battery" and power_busy:
                 section("Updating Power Profile…")
                 return
@@ -921,6 +950,30 @@ class Panel(Gtk.Application):
                 groups = []
                 if name == "Wi-Fi":
                     return
+                elif name == "Audio":
+                    import json
+                    try:
+                        for kind, heading, icon in (("sink", "Output Devices", "audio-speakers-symbolic"),
+                                                     ("source", "Input Devices", "audio-input-microphone-symbolic")):
+                            default = subprocess.check_output(("pactl", "get-default-" + kind), text=True, timeout=3).strip()
+                            devices = json.loads(subprocess.check_output(("pactl", "-f", "json", "list", kind + "s"), text=True, timeout=3))
+                            rows = []
+                            for device in devices:
+                                target = device["name"]
+                                if kind == "source" and (target.endswith(".monitor") or device.get("monitor_of_sink") not in (None, 4294967295, "4294967295", "n/a")):
+                                    continue
+                                active = target == default
+                                muted = bool(device.get("mute"))
+                                subtitle = "Active" if active else "Available"
+                                if muted:
+                                    subtitle += " · Muted"
+                                rows.append((device.get("description") or target, subtitle, icon, active, None,
+                                             ("Unmute" if muted else "Mute") if active and kind == "source" else None if active else "Select",
+                                             lambda _, k=kind, t=target, m=active and kind == "source": audio_device_action(k, t, m),
+                                             "#f87171" if muted else "#a78bfa" if active else None))
+                            groups.append((heading, rows or [("No Devices Available", "Check Audio Connection", icon)]))
+                    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
+                        groups.append(("Audio", [("Audio Service Unavailable", "PipeWire PulseAudio Interface Required", "dialog-information-symbolic")]))
                 elif name == "Battery":
                     groups = []
                     try:
@@ -1197,6 +1250,12 @@ class Panel(Gtk.Application):
             label=Gtk.Label(label="—")
             label.set_width_chars(5)
             row.append(label)
+            if name == "Volume":
+                more = Gtk.Button(child=navigation_chevron())
+                more.add_css_class("audio-toggle")
+                more.set_tooltip_text("Audio Devices")
+                more.connect("clicked", open_details, "Audio")
+                row.append(more)
             box.append(row)
             bars[name]=(bar,label)
             handlers[name]=bar.connect("value-changed",changed,name)
