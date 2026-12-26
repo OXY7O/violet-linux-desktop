@@ -88,8 +88,15 @@ class Panel(Gtk.Application):
         bars={}
         handlers={}
         pending={}
+        audio_busy = False
+        audio_reading = False
+        audio_muted = None
+        audio_generation = 0
         def apply_value(name):
             pending.pop(name, None)
+            if name == "Volume":
+                start_audio(f"{round(bars[name][0].get_value())}%")
+                return False
             value=round(bars[name][0].get_value())
             args=("wpctl","set-volume","-l","1","@DEFAULT_AUDIO_SINK@",f"{value}%") if name=="Volume" else ("brightnessctl","-d","intel_backlight","set",f"{max(5,value)}%")
             try:
@@ -113,7 +120,16 @@ class Panel(Gtk.Application):
                 scale.set_sensitive(True)
         for name, icon in [("Volume","audio-volume-high-symbolic"),("Brightness","display-brightness-symbolic")]:
             row=Gtk.Box(spacing=10)
-            row.append(Gtk.Image.new_from_icon_name(icon))
+            image = Gtk.Image.new_from_icon_name(icon)
+            image.set_pixel_size(18)
+            if name == "Volume":
+                audio_icon = image
+                audio_button = Gtk.Button(child=image)
+                audio_button.add_css_class("audio-toggle")
+                audio_button.set_sensitive(False)
+                row.append(audio_button)
+            else:
+                row.append(image)
             bar=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 5 if name=="Brightness" else 0, 100, 1)
             bar.set_hexpand(True)
             bar.set_draw_value(False)
@@ -129,6 +145,68 @@ class Panel(Gtk.Application):
         footer=Gtk.Label(label="Audio & Brightness Controls", xalign=0)
         footer.add_css_class("muted")
         box.append(footer)
+        def render_audio(output):
+            nonlocal audio_muted
+            try:
+                value = max(0, min(1, float(output.split()[1])))
+                audio_muted = "[MUTED]" in output
+            except (ValueError, IndexError):
+                audio_muted = None
+                audio_button.set_sensitive(False)
+                bars["Volume"][0].set_sensitive(False)
+                bars["Volume"][1].set_text("—")
+                return
+            sync("Volume", value)
+            icon = "audio-volume-muted-symbolic" if audio_muted or value == 0 else "audio-volume-low-symbolic" if value < .33 else "audio-volume-medium-symbolic" if value < .67 else "audio-volume-high-symbolic"
+            audio_icon.set_from_icon_name(icon)
+            action = "Unmute" if audio_muted else "Mute"
+            audio_button.set_tooltip_text(action)
+            audio_button.update_property([Gtk.AccessibleProperty.LABEL], [action])
+            audio_button.set_sensitive(not audio_busy)
+            if audio_muted and "Volume" not in pending:
+                bars["Volume"][1].set_text("Muted")
+        def read_audio():
+            return command("wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@")
+        def refresh_audio():
+            nonlocal audio_reading
+            if audio_busy or audio_reading or "Volume" in pending:
+                return
+            audio_reading = True
+            generation = audio_generation
+            def finish(output):
+                nonlocal audio_reading
+                audio_reading = False
+                if generation == audio_generation and not audio_busy and "Volume" not in pending:
+                    render_audio(output)
+                return False
+            threading.Thread(target=lambda: GLib.idle_add(finish, read_audio()), daemon=True).start()
+        def start_audio(value=None):
+            nonlocal audio_busy, audio_generation
+            if audio_busy or audio_muted is None:
+                return
+            audio_busy = True
+            audio_generation += 1
+            audio_button.set_sensitive(False)
+            bars["Volume"][0].set_sensitive(False)
+            args = ("wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle") if value is None else ("wpctl", "set-volume", "-l", "1", "@DEFAULT_AUDIO_SINK@", value)
+            def finish(ok, output):
+                nonlocal audio_busy
+                audio_busy = False
+                render_audio(output)
+                footer.set_text("Audio & Brightness Controls" if ok else "Audio Update Failed")
+                return False
+            def worker():
+                try:
+                    subprocess.run(args, check=True, timeout=2, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    ok = True
+                except (OSError, subprocess.SubprocessError):
+                    ok = False
+                GLib.idle_add(finish, ok, read_audio())
+            threading.Thread(target=worker, daemon=True).start()
+        def toggle_audio(*_):
+            if "Volume" not in pending:
+                start_audio()
+        audio_button.connect("clicked", toggle_audio)
         radio = {"Wi-Fi": None, "Bluetooth": None}
         busy = set()
         bt_reading = False
@@ -204,15 +282,7 @@ class Panel(Gtk.Application):
             except OSError:
                 battery="Unavailable"
             labels["Battery"][1].set_text(battery)
-            volume=command("wpctl","get-volume","@DEFAULT_AUDIO_SINK@")
-            try:
-                v=float(volume.split()[1])
-                sync("Volume",max(0,min(1,v)))
-                if "[MUTED]" in volume and "Volume" not in pending:
-                    bars["Volume"][1].set_text("Muted")
-            except (ValueError,IndexError):
-                bars["Volume"][1].set_text("—")
-                bars["Volume"][0].set_sensitive(False)
+            refresh_audio()
             try:
                 v=int(command("brightnessctl","-d","intel_backlight","get"))/int(command("brightnessctl","-d","intel_backlight","max"))
                 sync("Brightness",max(0,min(1,v)))
