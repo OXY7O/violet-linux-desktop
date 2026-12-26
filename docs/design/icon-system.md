@@ -45,3 +45,7 @@ notify-send -i "$HOME/.local/share/icons/OXY7-Violet/scalable/status/dialog-info
 ```
 
 Mako automatic icon lookup remains pending; explicit SVG notification paths are used for preview. Runtime QA pending.
+
+## Compact visual refinement
+
+Initial screenshot confirmed custom launcher and explicit notification icons. Launcher rows were oversized; reduce font and line height, and reduce notification icon size and separate outer margin from per-item margin. Actual rendered icon dimensions depend on Fuzzel scaling and must be visually checked. Keep SVG geometry unchanged for this iteration. Back up deployed configs, validate Fuzzel, install both files, reload Mako and reopen Fuzzel. No compositor restart. GPS absolute icon and automatic notification lookup remain pending.
