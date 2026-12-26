@@ -82,8 +82,8 @@
     "tooltip-format": "Volume {volume}%"
   },
   "battery": {
-    "format": "{icon} {capacity}%",
-    "format-charging": " {capacity}%",
+    "format": "{icon}  {capacity}%",
+    "format-charging": "  {capacity}%",
     "format-icons": [
       "",
       "",
@@ -95,7 +95,7 @@
   },
   "custom/quick-preview": {
     "format": "",
-    "tooltip": true,
+    "tooltip": false,
     "tooltip-format": "Quick Settings — Visual Preview"
   }
 }

@@ -15,3 +15,7 @@ Visual review before persistent deployment; keyboard navigation, Escape, focus, 
 ## Top bar preview v1
 
 Operator runtime discovery passed GTK4, GTK4 Layer Shell, Python GObject and libnm imports; layer-shell v5 advertised; zero failed units. Temporary Waybar preview retains logo launcher, seven workspaces and tray; date centered; Bluetooth, Wi-Fi, audio, battery, Quick Settings placeholder and clock on right. CPU/RAM and window title temporarily omitted for visual comparison only. Existing config restored after 120 seconds or interrupt; backup retained. Quick Settings placeholder is intentionally not functional yet. Graphical NetworkManager permissions remain pending. No network changes.
+
+## Preview v2 refinement
+
+Operator screenshot confirms top bar renders; hover treatment requires refinement. Quick Settings default transparent, neutral hover, Violet reserved for active state; placeholder tooltip disabled and battery spacing increased. Operator reported brightness-down regression; investigate graphical helper and actual backlight state before permanent deployment. No permission changes or network mutations.
