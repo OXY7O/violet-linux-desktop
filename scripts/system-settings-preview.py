@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Read-only Violet System Settings navigation preview."""
+import sys
 import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import Gtk, Gdk
@@ -11,7 +12,7 @@ PAGES = (
     ("Display", "video-display-symbolic", "Display Configuration"),
     ("Sound", "audio-volume-high-symbolic", "Input & Output Devices"),
     ("Power", "battery-symbolic", "Battery & Power Management"),
-    ("Appearance", "preferences-desktop-theme-symbolic", "Theme & Personalization"),
+    ("Appearance", "applications-graphics-symbolic", "Theme & Personalization"),
     ("Input Devices", "input-keyboard-symbolic", "Keyboard, Mouse & Touchpad"),
     ("Notifications", "preferences-system-notifications-symbolic", "Notification Preferences"),
     ("Privacy & Security", "changes-prevent-symbolic", "Screen Lock & Permissions"),
@@ -51,7 +52,16 @@ class SettingsWindow(Gtk.ApplicationWindow):
         root.append(sidebar)
         self.navigation = Gtk.ListBox()
         self.navigation.set_selection_mode(Gtk.SelectionMode.SINGLE)
-        sidebar.set_child(self.navigation)
+        sidebar_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        search = Gtk.SearchEntry()
+        search.set_placeholder_text("Search Settings")
+        sidebar_box.append(search)
+        sidebar_box.append(self.navigation)
+        sidebar.set_child(sidebar_box)
+        self.navigation.set_filter_func(
+            lambda row: search.get_text().casefold() in PAGES[row.get_index()][0].casefold()
+            or search.get_text().casefold() in PAGES[row.get_index()][2].casefold())
+        search.connect("search-changed", lambda *_: self.navigation.invalidate_filter())
         self.stack = Gtk.Stack()
         self.stack.set_hexpand(True)
         self.stack.set_vexpand(True)
@@ -59,7 +69,9 @@ class SettingsWindow(Gtk.ApplicationWindow):
         for name, icon, description in PAGES:
             row = Gtk.ListBoxRow()
             line = Gtk.Box(spacing=10)
-            line.append(Gtk.Image.new_from_icon_name(icon))
+            image = Gtk.Image.new_from_icon_name(icon)
+            image.set_pixel_size(16)
+            line.append(image)
             line.append(Gtk.Label(label=name, xalign=0))
             row.set_child(line)
             self.navigation.append(row)
@@ -104,4 +116,7 @@ class SettingsApp(Gtk.Application):
         window.present()
 
 if __name__ == "__main__":
+    if not Gtk.init_check() or Gdk.Display.get_default() is None:
+        print("DISPLAY_UNAVAILABLE: Launch from the active Wayland session or use preview-system-settings.sh", file=sys.stderr)
+        raise SystemExit(1)
     raise SystemExit(SettingsApp().run(None))
