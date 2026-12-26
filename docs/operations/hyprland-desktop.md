@@ -152,3 +152,21 @@ hyprctl -i 0 systeminfo
 ```
 
 The example assumes a single live compositor instance and the indicated socket name. Inspect actual protocol availability before starting WayVNC. Use loopback-only binding and SSH forwarding; do not expose VNC to LAN. Installation and remote input/capture are not yet accepted. Sanitize system information before publishing.
+
+## Remote desktop protocol acceptance and temporary session
+
+Live IPC, native DRM display, hardware cursor, Lua configuration with no reported errors, screencopy, virtual keyboard and pointer, and image-copy capture protocol discovery passed. WayVNC CLI was available. Actual capture and remote input remain untested. Start a temporary ordinary-user session with a 20 FPS limit, fixed output resolution and loopback-only listener. Substitute the actual live socket name.
+
+```bash
+export WAYLAND_DISPLAY=wayland-1
+export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+wayvnc --max-fps=20 --disable-resizing --render-cursor --name="OXY7 Violet Desktop" --log-level=info 127.0.0.1 5900
+```
+
+From a separate trusted Windows client, use an authenticated SSH tunnel (documentation address only; substitute the actual private target):
+
+```powershell
+ssh -N -T -o ExitOnForwardFailure=yes -L 127.0.0.1:5900:127.0.0.1:5900 operator@192.0.2.10
+```
+
+Connect the VNC viewer to 127.0.0.1 port 5900. Verify the server listener with `ss -ltnp 'sport = :5900'`, process with `pgrep -a -x wayvnc`, system health with `systemctl --failed` and memory with `free -h`. Confirm screen capture and keyboard/mouse control. Stop the temporary server with Ctrl+C. No persistent service, LAN listener, or SSH policy change is authorized by this step. Loopback binding is not isolation from other local users; do not leave an unauthenticated server running on an untrusted multi-user host. No raw runtime identifiers are published.
