@@ -271,3 +271,52 @@ EOF
 ```
 
 Keep the rehearsal workspace for inspection and controlled cleanup. Stop on errors; do not rerun blindly. This rehearsal validates clone creation, archive extraction, content comparisons and isolation, not actual boot or restoration of nested subvolumes, VFAT metadata, boot sectors or partition tables. Full offline recovery, external backup and automation remain pending.
+
+## Recovery rehearsal acceptance and controlled cleanup
+
+Source checksums, writable clone, extracted boot archive, package database and kernel module comparisons, six required boot artifacts, GRUB syntax and clone isolation all passed. Device error counters remained zero. Non-destructive rehearsal: PASS. Actual recovery boot remains untested.
+
+Clean up only the identified rehearsal workspace, preserving the baseline and paired archive:
+
+```bash
+sudo bash <<'EOF'
+set -euo pipefail
+LAB="/.snapshots/recovery/rehearsal-1"
+SNAP="/.snapshots/1/snapshot"
+CHECKPOINT="/.snapshots/recovery/baseline-1"
+mountpoint -q /.snapshots
+test "$(findmnt -n -o FSROOT /.snapshots)" = "/@snapshots"
+test -d "$LAB/root"
+test -d "$LAB/boot"
+test ! -L "$LAB"
+test ! -L "$LAB/boot"
+btrfs property get -ts "$SNAP" ro | grep -Fxq 'ro=true'
+btrfs property get -ts "$LAB/root" ro | grep -Fxq 'ro=false'
+grep -Fxq 'OXY7_RECOVERY_REHEARSAL' "$LAB/root/etc/oxy7-rehearsal-probe"
+(cd "$CHECKPOINT"; sha256sum -c SHA256SUMS)
+btrfs subvolume delete "$LAB/root"
+rm -r --one-file-system -- "$LAB/boot"
+rmdir "$LAB"
+test ! -e "$LAB"
+test -d "$SNAP"
+test -f "$CHECKPOINT/boot.tar.gz"
+echo REHEARSAL_CLEANUP=PASS
+EOF
+```
+
+## Native timeline scheduling
+
+Enable only timeline and cleanup timers. Timeline snapshots are root-only and must not be treated as paired boot recovery checkpoints. Keep boot and backup timers disabled. Package transaction integration remains deferred pending a consistent boot artifact strategy.
+
+```bash
+sudo systemctl enable --now snapper-timeline.timer snapper-cleanup.timer
+sudo systemctl start snapper-timeline.service
+systemctl is-enabled snapper-timeline.timer snapper-cleanup.timer
+systemctl is-active snapper-timeline.timer snapper-cleanup.timer
+systemctl list-timers --all 'snapper*' --no-pager
+systemctl show snapper-timeline.service -p Result -p ExecMainStatus
+sudo snapper -c root list
+sudo btrfs device stats /
+```
+
+Expected: both timers enabled and active, timeline service successful, a timeline snapshot present and baseline retained. Cleanup execution and reboot persistence require separate evidence. Stop on errors; do not blindly repeat cleanup. External backup and full offline boot recovery remain pending.
