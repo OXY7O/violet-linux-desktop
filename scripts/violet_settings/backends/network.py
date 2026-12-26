@@ -30,3 +30,8 @@ def snapshot():
         "devices": rows("DEVICE,TYPE,STATE,CONNECTION", "device", "status"),
         "profiles": rows("NAME,TYPE,DEVICE,AUTOCONNECT", "connection", "show"),
     }
+
+def wifi_snapshot():
+    radio = rows("WIFI", "radio")
+    enabled = radio[0][0] if radio else "unknown"
+    return {"radio": enabled, "aps": rows("IN-USE,SSID,FREQ,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "no") if enabled == "enabled" else []}
