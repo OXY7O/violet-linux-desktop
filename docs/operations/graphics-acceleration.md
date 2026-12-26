@@ -25,3 +25,15 @@ echo "${XDG_SESSION_TYPE:-unset}"
 ```
 
 Missing packages are acceptable at discovery. Review DRM nodes, connector state and kernel warnings. Do not publish raw hardware inventory or logs. SSH session type does not establish local desktop capability. Installation and renderer qualification remain pending.
+
+## Preflight acceptance and package selection
+
+Native i915 binding, DRM card and render node availability, and internal display detection passed. No GPU-related warnings were observed in the supplied filtered output. Graphics userspace packages were absent. Wireless regulatory database and Bluetooth firmware warnings were observed; the latter is deferred to peripheral qualification.
+
+Select Mesa, diagnostic utilities, legacy Intel VA-API support, Wayland libraries and the wireless regulatory database. Defer Vulkan, newer Intel media driver, legacy Xorg DDX, Xorg server and display manager. Runtime renderer and compositor compatibility are not yet proven.
+
+```bash
+sudo pacman -Syu --needed mesa mesa-utils libva-intel-driver libva-utils wayland wireless-regdb
+```
+
+Review the transaction at the confirmation prompt before accepting. If kernel or boot-changing packages are included, decline and create a fresh coordinated recovery checkpoint before proceeding. If declining after repository synchronization, do not install packages using a partial upgrade; resume with a full system upgrade. Package availability and transaction execution remain pending. Do not publish raw hardware identifiers or logs.
