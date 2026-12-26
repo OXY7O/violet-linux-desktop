@@ -38,3 +38,14 @@ hl.bind(mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
 hl.bind(mod .. " + Space", hl.dsp.exec_cmd("fuzzel"))
 hl.bind(mod .. " + E", hl.dsp.exec_cmd("thunar"))
+
+-- Nautilus candidate: floating geometry on initial map.
+hl.window_rule({
+    name = "oxy7-nautilus-floating",
+    match = { class = "^org[.]gnome[.]Nautilus$" },
+    float = true,
+    size = "1000 620",
+    center = true,
+    border_size = 1,
+    rounding = 8,
+})
