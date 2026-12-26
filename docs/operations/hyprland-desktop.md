@@ -63,3 +63,20 @@ free -h
 ```
 
 Installation, local compositor launch and post-install memory qualification remain pending. Do not launch the compositor through SSH. No display manager or DRM permission changes. The local paired checkpoint is not an external backup or verified boot restoration.
+
+## Installation acceptance and first-launch preparation
+
+Paired pre-desktop checkpoint passed all four archive checksums. The official package transaction installed 143 packages (616.70 MiB installed size), completed all 15 hooks, and package readback confirmed Hyprland 0.57.2 and Aquamarine 0.16.0. All five reported build/runtime library versions matched. No failed system units were reported. Installation: PASS. The compositor has not yet been launched; CLI memory measurements are not desktop performance evidence.
+
+Inspect the installed configuration examples and supported CLI before authoring version-specific configuration:
+
+```bash
+pacman -Ql hyprland | grep -Ei '(\.conf$|\.lua$|example|config)'
+Hyprland --help
+ls -la ~/.config/hypr 2>/dev/null || true
+systemctl status getty@tty1.service --no-pager -l
+systemctl get-default
+systemctl is-active NetworkManager sshd
+```
+
+Initial design: preferred display mode, scale 1, dwindle layout, 2 px border, violet accent, dark background, no blur, shadows or animations, Kitty terminal and manual local TTY launch. Validate configuration syntax against the installed version. No display manager or permission changes. Local input, display, renderer and compositor acceptance remain pending. Do not publish raw runtime output or personal identifiers.
