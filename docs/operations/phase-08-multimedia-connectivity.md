@@ -71,3 +71,7 @@ GTK4, libadwaita and libnm installed; GTK4 layer shell and Python GObject availa
 ## Brightness decrease regression
 
 Graphical isolated tests: absolute 50% PASS, relative decrease to 45% PASS, relative decrease with -n 222 unchanged at 45% FAIL. The option-specific failure is isolated; internal brightnessctl behavior not yet established. Replace the fixed minimum argument with a calculated absolute target, rounded 5% step and ceiling 5% floor. At or below floor, decrease is a no-op. No permission changes. Targeted runtime regression acceptance pending.
+
+## Brightness regression acceptance
+
+Operator confirmed 6/6 PASS after deployment of the dynamic absolute brightness floor: decrease, increase, continuous decrease, minimum 5%, maximum 100%, and actual-value OSD. Regression resolved; no repeated functional testing required. Reboot persistence remains part of Phase 08.11. Resume top bar preview v2.
