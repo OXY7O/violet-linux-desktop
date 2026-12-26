@@ -66,3 +66,48 @@ ssh-keygen -lf ~/.ssh/authorized_keys
 ```
 
 Expected permissions are 700 and 600 respectively. Retry the independent key-only login. Do not publish actual fingerprints or disable password authentication while the test is failing.
+
+## Enrollment acceptance and hardening procedure
+
+Host and enrolled key fingerprints matched; directory and file permissions were verified as 700 and 600. Independent key login: PASS (operator confirmation). Initial rejection is resolved. Server policy changes remain pending execution.
+
+Keep the existing session and local console available. Back up the main configuration and confirm the drop-in Include is present in the global configuration before proceeding. Stop if the proposed drop-in already exists.
+
+```bash
+sudo cp -a /etc/ssh/sshd_config "/etc/ssh/sshd_config.backup-$(date +%Y%m%d-%H%M%S)"
+sudo grep -inE '^[[:space:]]*Include' /etc/ssh/sshd_config
+sudo install -d -m 755 /etc/ssh/sshd_config.d
+sudo tee /etc/ssh/sshd_config.d/00-oxy7-hardening.conf >/dev/null <<'EOF'
+# OXY7 - SSH Security Baseline
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+MaxAuthTries 3
+LoginGraceTime 30
+EOF
+sudo sshd -t && sudo sshd -T | grep -Ei '^(permitrootlogin|pubkeyauthentication|passwordauthentication|kbdinteractiveauthentication|permitemptypasswords|maxauthtries|logingracetime) '
+```
+
+Confirm effective values match the intended policy before reloading. Review any Match blocks and earlier settings that could override the policy. Then run:
+
+```bash
+sudo sshd -t && sudo systemctl reload sshd
+systemctl is-active sshd
+```
+
+Repeat the independent key-only login from a new client session. Check password authentication rejection using the example address:
+
+```powershell
+ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password -o NumberOfPasswordPrompts=0 operator@192.0.2.10
+```
+
+Expect rejection with only publickey advertised. A client-side zero-prompt setting alone does not prove password authentication is disabled; verify the advertised methods and effective server configuration. If a new session fails, roll back from the retained session:
+
+```bash
+sudo rm /etc/ssh/sshd_config.d/00-oxy7-hardening.conf
+sudo sshd -t && sudo systemctl reload sshd
+```
+
+Rollback assumes the drop-in was newly created by this procedure. Local console and sudo passwords are unaffected. Final policy acceptance is pending runtime evidence.
