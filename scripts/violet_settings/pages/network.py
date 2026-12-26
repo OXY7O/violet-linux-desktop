@@ -48,16 +48,39 @@ def populate(content, header):
                         tile.append(icon)
                         labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
                         labels.set_hexpand(True)
-                        labels.append(Gtk.Label(label=name, xalign=0, wrap=True))
-                        detail = Gtk.Label(label=kind_label + (" · " + extra if key == "devices" and extra not in ("", "--") else ""), xalign=0, wrap=True)
+                        active = state.startswith("connected") if key == "devices" else state not in ("", "--")
+                        if key == "devices":
+                            primary = extra if kind_label == "Wi-Fi" and active and extra not in ("", "--") else kind_label
+                            secondary = name
+                            if active:
+                                status_text = "Active" if kind == "loopback" else "Connected"
+                            else:
+                                status_text = state.replace("-", " ").title()
+                            if state == "connected (externally)" and kind != "loopback":
+                                status_text = "External"
+                            tooltip = state.title()
+                        else:
+                            primary = "Loopback" if kind == "loopback" and name == "lo" else name
+                            secondary = kind_label + " · " + ("Auto Connect" if extra == "yes" else "Manual")
+                            if kind == "loopback":
+                                secondary = name + " · System Interface"
+                            status_text = "Active" if active else "Inactive"
+                            tooltip = ("Active on " + state) if active else "Saved connection is not active"
+                        labels.append(Gtk.Label(label=primary, xalign=0, wrap=True))
+                        detail = Gtk.Label(label=secondary, xalign=0, wrap=True)
                         detail.add_css_class("muted")
                         labels.append(detail)
                         tile.append(labels)
-                        active = state.startswith("connected") if key == "devices" else state not in ("", "--")
-                        status_text = state.title() if key == "devices" else ("Active · " if active else "") + ("Auto Connect" if extra == "yes" else "Manual")
+                        status_box = Gtk.Box(spacing=6)
+                        status_box.set_valign(Gtk.Align.CENTER)
+                        dot = Gtk.Label(label="●")
+                        dot.add_css_class("service-active" if active else "muted")
+                        status_box.append(dot)
                         status = Gtk.Label(label=status_text, xalign=1, wrap=False)
                         status.add_css_class("service-active" if active else "muted")
-                        tile.append(status)
+                        status_box.append(status)
+                        status_box.set_tooltip_text(tooltip)
+                        tile.append(status_box)
                         body.append(tile)
                 return False
             GLib.idle_add(done)
