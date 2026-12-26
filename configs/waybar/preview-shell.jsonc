@@ -1,0 +1,101 @@
+{
+  "layer": "top",
+  "position": "top",
+  "height": 32,
+  "spacing": 6,
+  "margin-top": 6,
+  "margin-left": 8,
+  "margin-right": 8,
+  "modules-left": [
+    "custom/brand",
+    "hyprland/workspaces"
+  ],
+  "modules-center": [
+    "clock#date"
+  ],
+  "modules-right": [
+    "tray",
+    "bluetooth",
+    "network",
+    "pulseaudio",
+    "battery",
+    "custom/quick-preview",
+    "clock"
+  ],
+  "custom/brand": {
+    "format": " ",
+    "tooltip": false,
+    "on-click": "fuzzel"
+  },
+  "hyprland/workspaces": {
+    "format": "{id}",
+    "persistent-workspaces": {
+      "*": 7
+    }
+  },
+  "hyprland/window": {
+    "max-length": 36
+  },
+  "cpu": {
+    "format": "CPU {usage}%",
+    "interval": 5
+  },
+  "memory": {
+    "format": "RAM {percentage}%",
+    "interval": 5
+  },
+  "network": {
+    "format-wifi": "",
+    "format-ethernet": "",
+    "format-disconnected": "",
+    "tooltip": true,
+    "tooltip-format-wifi": "Wi-Fi · {signalStrength}%",
+    "tooltip-format-ethernet": "Ethernet",
+    "tooltip-format-disconnected": "Offline"
+  },
+  "tray": {
+    "spacing": 8
+  },
+  "clock": {
+    "format": "{:%H:%M}",
+    "tooltip-format": "{:%A, %d %B %Y}"
+  },
+  "clock#date": {
+    "format": "{:%a, %d %b}",
+    "tooltip": false
+  },
+  "bluetooth": {
+    "format": "",
+    "format-disabled": "",
+    "format-off": "",
+    "tooltip": true,
+    "tooltip-format": "Bluetooth: {status}"
+  },
+  "pulseaudio": {
+    "format": "{icon}",
+    "format-muted": "",
+    "format-icons": [
+      "",
+      "",
+      ""
+    ],
+    "tooltip-format": "Volume {volume}%"
+  },
+  "battery": {
+    "format": "{icon} {capacity}%",
+    "format-charging": " {capacity}%",
+    "format-icons": [
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "tooltip": true
+  },
+  "custom/quick-preview": {
+    "format": "",
+    "tooltip": true,
+    "tooltip-format": "Quick Settings — Visual Preview"
+  }
+}

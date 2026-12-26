@@ -11,3 +11,7 @@ GTK4/libnm candidate, optional layer-shell integration. Wi-Fi detail panel, Blue
 ## Acceptance
 
 Visual review before persistent deployment; keyboard navigation, Escape, focus, single instance, scaling, resource usage, native authorization, secret handling and recovery. No network mutation during preview.
+
+## Top bar preview v1
+
+Operator runtime discovery passed GTK4, GTK4 Layer Shell, Python GObject and libnm imports; layer-shell v5 advertised; zero failed units. Temporary Waybar preview retains logo launcher, seven workspaces and tray; date centered; Bluetooth, Wi-Fi, audio, battery, Quick Settings placeholder and clock on right. CPU/RAM and window title temporarily omitted for visual comparison only. Existing config restored after 120 seconds or interrupt; backup retained. Quick Settings placeholder is intentionally not functional yet. Graphical NetworkManager permissions remain pending. No network changes.
