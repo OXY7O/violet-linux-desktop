@@ -23,3 +23,7 @@ Operator screenshot confirms top bar renders; hover treatment requires refinemen
 ## Quick Settings read-only prototype
 
 Top bar v2 screenshot reviewed positively for layout and default state; hover remains unverified. Operator requested continuation. GTK4 layer-shell panel reads live NetworkManager, BlueZ, battery, volume and brightness state. No toggles, credentials, power actions or network mutations. Escape and close button dismiss; application activation toggles existing window. Preview only, no permanent Waybar changes. Runtime and visual acceptance pending. Polling and synchronous subprocess latency require review before production.
+
+## Layer shell positioning remediation
+
+Operator screenshot shows live data rendering but a tiled xdg window instead of the intended overlay. Candidate remediation preloads GTK4 layer shell before Python/GI initialization, explicitly selects Wayland, checks protocol support before creating the window and sets a distinct namespace. Runtime verification pending; exact initialization failure not yet proven. No compositor window-rule workaround or network changes.

@@ -20,8 +20,13 @@ class Panel(Gtk.Application):
         if self.get_active_window():
             self.get_active_window().close()
             return
+        if not Layer.is_supported():
+            print('LAYER_SHELL_UNAVAILABLE', flush=True)
+            self.quit()
+            return
         win = Gtk.ApplicationWindow(application=self)
         Layer.init_for_window(win)
+        Layer.set_namespace(win, 'oxy7-quick-settings-preview')
         Layer.set_layer(win, Layer.Layer.OVERLAY)
         Layer.set_anchor(win, Layer.Edge.TOP, True)
         Layer.set_anchor(win, Layer.Edge.RIGHT, True)
