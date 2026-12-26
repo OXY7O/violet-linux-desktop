@@ -249,3 +249,16 @@ Hyprland --verify-config --config "$PWD/configs/hypr/hyprland.lua"
 ```
 
 After validators pass, back up existing user configs and install the four repository files under their corresponding ~/.config paths. Reload with hyprctl -i 0 reload, check configerrors, and open a new Kitty window. Start Mako preview with systemd-run --user --unit=oxy7-mako-preview --collect mako. Test notifications with notify-send if installed. Verify launcher and file manager shortcuts. Wallpaper and persistent lifecycle integration are deferred.
+
+## Visual refinement
+
+Launcher and notification rendering observed. Increase launcher row height and prompt contrast; reduce border emphasis. Increase notification margin and enable application icons. Notification icons depend on sender metadata; test with an explicit icon. Papirus Dark remains the baseline pending icon-theme review. Fuzzel icon spacing and artwork replacement are not yet accepted.
+
+```bash
+cd "$HOME/violet-linux-desktop"
+git pull --ff-only
+fuzzel --check-config --config="$PWD/configs/fuzzel/fuzzel.ini"
+# After validation, back up both deployed files before replacing them.
+# Reload Mako and reopen Fuzzel for visual QA.
+notify-send -i dialog-information "OXY7 Violet Edition" "Desktop notification is operational."
+```
