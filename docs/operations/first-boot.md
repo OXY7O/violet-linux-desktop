@@ -22,7 +22,7 @@ sudo systemctl enable --now NetworkManager
 sudo nmtui
 ```
 
-Select Activate a connection and enter Wi-Fi credentials interactively. If NetworkManager is missing, use the existing working network or installation media to recover it. Do not disable a working network remotely.
+Select Activate a connection and enter Wi-Fi credentials interactively. If NetworkManager is missing, use the existing working network or follow the [Live USB network recovery guide](network-recovery.md). Do not disable a working network remotely.
 
 ```bash
 nmcli device status

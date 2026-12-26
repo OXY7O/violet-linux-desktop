@@ -6,13 +6,14 @@ A minimal, natural, violet-accented engineering workstation with reproducible co
 
 ## Status
 
-Migration planning. No physical installation or VPN compatibility has been verified.
+Base installation and network recovery in progress. Post-reboot networking, SSH and VPN compatibility remain unverified.
 
 ## Getting started
 
 1. Read [Migration runbook](docs/migration/arch-linux.md).
 2. Run the read-only assessment: `bash scripts/preflight.sh`.
-3. Validate the migration gates in [issue #1](https://github.com/OXY7O/violet-linux-desktop/issues/1).
+3. Read [First boot](docs/operations/first-boot.md) and [Network recovery](docs/operations/network-recovery.md).
+4. Validate the migration gates in [issue #1](https://github.com/OXY7O/violet-linux-desktop/issues/1).
 
 ## Target architecture
 
