@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import gi
 import subprocess
+import threading
 from pathlib import Path
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gtk4LayerShell", "1.0")
@@ -68,16 +69,20 @@ class Panel(Gtk.Application):
         box.append(grid)
         labels = {}
         for i, (name, icon) in enumerate([("Wi-Fi","network-wireless-symbolic"),("Bluetooth","bluetooth-symbolic"),("Ethernet","network-wired-symbolic"),("Battery","battery-full-symbolic")]):
-            tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+            body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+            tile = Gtk.Button(child=body) if name in ("Wi-Fi", "Bluetooth") else body
+            if tile is not body:
+                tile.set_sensitive(False)
+                tile.update_property([Gtk.AccessibleProperty.LABEL], [f"Toggle {name}"])
             tile.add_css_class("tile")
             image = Gtk.Image.new_from_icon_name(icon)
             image.set_pixel_size(18)
             image.set_halign(Gtk.Align.START)
-            tile.append(image)
-            tile.append(Gtk.Label(label=name, xalign=0))
+            body.append(image)
+            body.append(Gtk.Label(label=name, xalign=0))
             status = Gtk.Label(label="Checking…", xalign=0)
             status.add_css_class("muted")
-            tile.append(status)
+            body.append(status)
             grid.attach(tile,i%2,i//2,1,1)
             labels[name]=(tile,status)
         bars={}
@@ -124,19 +129,75 @@ class Panel(Gtk.Application):
         footer=Gtk.Label(label="Audio & Brightness Controls", xalign=0)
         footer.add_css_class("muted")
         box.append(footer)
+        radio = {"Wi-Fi": None, "Bluetooth": None}
+        busy = set()
+        bt_reading = False
+        def render(name, value, status):
+            radio[name] = value
+            tile, label = labels[name]
+            (tile.add_css_class if value else tile.remove_css_class)("active")
+            label.set_text("Updating…" if name in busy else status)
+            tile.set_sensitive(value is not None and name not in busy)
+        def wifi():
+            devices = [d for d in nm.get_devices() if d.get_device_type() == NM.DeviceType.WIFI]
+            value = nm.wireless_get_enabled() if devices and nm.wireless_hardware_get_enabled() else None
+            connected = any(d.get_state() == NM.DeviceState.ACTIVATED for d in devices)
+            render("Wi-Fi", value, "Unavailable" if value is None else "Disabled" if not value else "Connected" if connected else "Disconnected")
+        def read_bt():
+            out = command("bluetoothctl", "show")
+            return True if "Powered: yes" in out else False if "Powered: no" in out else None
+        def show_bt(value):
+            render("Bluetooth", value, "Unavailable" if value is None else "Enabled" if value else "Disabled")
+        def refresh_bt():
+            nonlocal bt_reading
+            if bt_reading or "Bluetooth" in busy:
+                return
+            bt_reading = True
+            def finish(value):
+                nonlocal bt_reading
+                bt_reading = False
+                if "Bluetooth" not in busy:
+                    show_bt(value)
+                return False
+            threading.Thread(target=lambda: GLib.idle_add(finish, read_bt()), daemon=True).start()
+        def toggle(_, name):
+            current = radio[name]
+            if current is None or name in busy:
+                return
+            target = not current
+            busy.add(name)
+            render(name, current, "")
+            def finish(ok, actual):
+                busy.discard(name)
+                if name == "Wi-Fi":
+                    wifi()
+                else:
+                    show_bt(actual)
+                footer.set_text("Audio & Brightness Controls" if ok and radio[name] == target else f"{name} Update Failed")
+                return False
+            def worker():
+                args = ("nmcli", "radio", "wifi", "on" if target else "off") if name == "Wi-Fi" else ("bluetoothctl", "power", "on" if target else "off")
+                try:
+                    subprocess.run(args, check=True, timeout=10, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                    ok = True
+                except (OSError, subprocess.SubprocessError):
+                    ok = False
+                GLib.idle_add(finish, ok, read_bt() if name == "Bluetooth" else None)
+            threading.Thread(target=worker, daemon=True).start()
+        for name in radio:
+            labels[name][0].connect("clicked", toggle, name)
+        nm.connect("notify::wireless-enabled", lambda *_: wifi())
         def refresh():
+            wifi()
+            refresh_bt()
             devices=nm.get_devices()
-            for name, typ in [("Wi-Fi",NM.DeviceType.WIFI),("Ethernet",NM.DeviceType.ETHERNET)]:
+            for name, typ in [("Ethernet",NM.DeviceType.ETHERNET)]:
                 matching=[d for d in devices if d.get_device_type()==typ]
                 active=any(d.get_state()==NM.DeviceState.ACTIVATED for d in matching)
                 status="Connected" if active else ("Disabled" if name=="Wi-Fi" and not nm.wireless_get_enabled() else "Disconnected" if matching else "Unavailable")
                 tile,label=labels[name]
                 label.set_text(status)
                 (tile.add_css_class if active else tile.remove_css_class)("active")
-            bt=command("bluetoothctl","show")
-            labels["Bluetooth"][1].set_text("Enabled" if "Powered: yes" in bt else "Disabled" if "Powered: no" in bt else "Unavailable")
-            bt_tile = labels["Bluetooth"][0]
-            (bt_tile.add_css_class if "Powered: yes" in bt else bt_tile.remove_css_class)("active")
             batteries=list(Path("/sys/class/power_supply").glob("BAT*/capacity"))
             try:
                 battery=str(batteries[0].read_text().strip())+"%" if batteries else "Unavailable"
