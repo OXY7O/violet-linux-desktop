@@ -27,3 +27,7 @@ Install official packages using `sudo pacman -Syu --needed bluez bluez-utils`, i
 ## Physical multimedia keys — prioritized before Bluetooth
 
 Operator reports physical volume and mute controls not working. Inspect existing Hyprland Lua bindings, input devices, kernel ThinkPad support, LED and backlight interfaces before changes. Proposed bindings: XF86AudioRaiseVolume/LowerVolume using wpctl with 5% steps and 100% cap, XF86AudioMute and XF86AudioMicMute toggles, brightness keys using native backlight tooling after discovery. Verify actual key events, repeat behavior and LED synchronization; Violet OSD is a separate design step. Do not modify kernel permissions or firmware during discovery.
+
+## Multimedia key discovery and BlueZ baseline evidence
+
+ThinkPad ACPI, extra buttons, internal keyboard, video bus, Intel backlight and native speaker/microphone mute LED interfaces detected. Existing multimedia bindings absent. Install diagnostic tools with `sudo pacman -Syu --needed wev evtest brightnessctl`, inspecting kernel changes before confirmation. Use focused native Wayland wev window for key symbol discovery; use evtest only if events are missing, without exclusive grab. Inspect LED triggers without writing sysfs. BlueZ 5.88 enabled and active, controller powered, PipeWire A2DP endpoints registered. Broadcom patch absent; pairing untested. Bluetooth configuration directory mode warning remains for inspection, no permission changes authorized. No raw host identifiers retained.
