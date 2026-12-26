@@ -31,3 +31,7 @@ Operator screenshot shows live data rendering but a tiled xdg window instead of 
 ## Quick Settings preview v2 visual refinement
 
 Operator screenshot confirms compact top-right overlay and live status rendering after preload remediation. Layer namespace readback remains pending. Reduce top margin from 46 to 8 logical pixels to account for observed Waybar gap; exact geometry to verify. Highlight powered Bluetooth, normalize tile icon size and remove progress bar theme borders. Battery icon is a generic full-battery preview glyph, not dynamic yet. No controls or persistent deployment added.
+
+## Close button refinement
+
+Combined preview screenshot shows compact panel with corrected spacing and active states. Operator reports close glyph insufficiently visible. Replace text glyph with native 16px symbolic icon, minimum 28px target, neutral hover, keyboard focus outline and accessible label. Runtime acceptance pending.
