@@ -57,3 +57,7 @@ Run `bash scripts/deploy-violet-icons.sh` from the repository as the desktop use
 ## Notification typography and lookup correction
 
 Named SVG lookup did not resolve the custom theme in visual QA. Generate 24 px PNG variants locally using rsvg-convert, including unique oxy7-dialog-* names, and search the generated status directory before fallback. Named lookup must be verified on the running daemon; explicit PNG paths remain a diagnostic fallback. Use Pango markup for 11 pt semibold summary and 9 pt muted body, 12 px nominal inter-item spacing and increased outer margins. Official OXY7 brand mark is to reference KAORI visual identity; source asset and reuse permission must be verified before incorporation. No brand asset is included in this change.
+
+## Compact typography follow-up
+
+User accepted notification appearance and requested a smaller launcher. Use Inter 9 pt, line-height 18, horizontal padding 12, vertical padding 8 and inner padding 6. Retain width 36 characters and eight rows. Validate long labels and actual rendering at native resolution before accepting. Notification configuration unchanged.
