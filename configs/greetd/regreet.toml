@@ -8,7 +8,7 @@ icon_theme_name = "Papirus-Dark"
 theme_name = "Adwaita"
 
 [appearance]
-greeting_msg = "Welcome to OXY7 Violet Edition"
+greeting_msg = "Sign in to your workstation"
 
 [widget.clock]
 format = "%a, %d %b  %H:%M"
