@@ -1,0 +1,3 @@
+# Polkit appearance refinement
+
+Trial native dimensions 480 x 420 and password width 360 using documented upstream configuration (https://wiki.hypr.land/hypr-ecosystem/user/hyprpolkitagent/). Installed version compatibility and clipping require visual validation. Finish or cancel pending requests before deployment. Run `bash scripts/deploy-polkit-appearance.sh`. Restore the backed-up config or remove the new file and restart the user agent to roll back. No authentication policy settings changed. Shield placement, textbox padding, eye glyph and button variants are not documented agent configuration options; defer source patches. Validate cancel and successful authentication before enabling persistence.
