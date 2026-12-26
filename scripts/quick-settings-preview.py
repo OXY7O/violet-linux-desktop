@@ -875,6 +875,44 @@ class Panel(Gtk.Application):
                 groups = []
                 if name == "Wi-Fi":
                     return
+                elif name == "Battery":
+                    groups = []
+                    try:
+                        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+                        def up_call(path, interface, method, args=None):
+                            return bus.call_sync("org.freedesktop.UPower", path, interface, method,
+                                                 args, None, Gio.DBusCallFlags.NONE, 3000, None).unpack()
+                        root = "/org/freedesktop/UPower"
+                        on_battery = up_call(root, "org.freedesktop.DBus.Properties", "Get",
+                                             GLib.Variant("(ss)", ("org.freedesktop.UPower", "OnBattery")))[0]
+                        groups.append(("Power source", [("Battery" if on_battery else "AC power",
+                                                        "Current power source", "battery-symbolic")]))
+                        paths = up_call(root, "org.freedesktop.UPower", "EnumerateDevices")[0]
+                        for path in paths:
+                            props = up_call(path, "org.freedesktop.DBus.Properties", "GetAll",
+                                            GLib.Variant("(s)", ("org.freedesktop.UPower.Device",)))[0]
+                            if props.get("Type") != 2 or not props.get("PowerSupply") or not props.get("IsPresent"):
+                                continue
+                            state = props.get("State", 0)
+                            status = {1: "Charging", 2: "Discharging", 3: "Empty", 4: "Fully charged",
+                                      5: "Pending charge", 6: "Pending discharge"}.get(state, "Unknown")
+                            percentage = props.get("Percentage")
+                            charge = f"{percentage:.0f}%" if isinstance(percentage, (int, float)) and 0 <= percentage <= 100 else "Unavailable"
+                            rows = [(props.get("NativePath") or "Battery", charge + " · " + status, "battery-symbolic")]
+                            full, design = props.get("EnergyFull", 0), props.get("EnergyFullDesign", 0)
+                            if full > 0 and design > 0:
+                                rows.append(("Battery health", f"{100 * full / design:.0f}% of design capacity", "battery-symbolic"))
+                                rows.append(("Full charge capacity", f"{full:.1f} / {design:.1f} Wh", "battery-symbolic"))
+                            seconds = props.get("TimeToFull" if state == 1 else "TimeToEmpty", 0) if state in (1, 2) else 0
+                            if seconds > 0:
+                                hours, minutes = divmod(int(seconds) // 60, 60)
+                                rows.append(("Time to full" if state == 1 else "Time remaining",
+                                             f"About {hours}h {minutes}m", "battery-symbolic"))
+                            groups.append(("System battery", rows))
+                        if len(groups) == 1:
+                            groups.append(("System battery", [("No battery detected", "Unavailable", "battery-symbolic")]))
+                    except (GLib.Error, OSError):
+                        groups.append(("Battery", [("Telemetry unavailable", "UPower service unavailable or incomplete", "battery-symbolic")]))
                 elif name == "Bluetooth":
                     try:
                         bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
@@ -993,7 +1031,7 @@ class Panel(Gtk.Application):
             status = Gtk.Label(label="Checking…", xalign=0)
             status.add_css_class("muted")
             body.append(status)
-            if name != "Battery":
+            if name in ("Wi-Fi", "Bluetooth", "Ethernet", "Battery"):
                 tile_row = Gtk.Box(spacing=0)
                 tile_row.add_css_class("split-tile")
                 tile.add_css_class("split-main")
