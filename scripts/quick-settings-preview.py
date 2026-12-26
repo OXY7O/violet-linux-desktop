@@ -800,6 +800,39 @@ class Panel(Gtk.Application):
                 button.connect("clicked", callback)
                 actions.append(button)
             detail_body.append(actions)
+        power_busy = False
+        def power_visible():
+            return win.get_visible() and stack.get_visible_child_name() == "details" and detail_title.get_text() == "Battery"
+        def set_power_profile(profile):
+            nonlocal power_busy
+            if power_busy or not power_visible() or profile not in ("power-saver", "balanced", "performance"):
+                return
+            power_busy = True
+            clear_details()
+            section("Updating Power Profile…")
+            def finish(ok):
+                nonlocal power_busy
+                power_busy = False
+                if power_visible():
+                    open_details(None, "Battery", message="" if ok else "Power Profile Update Failed")
+                return False
+            def worker():
+                ok = False
+                try:
+                    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+                    bus.call_sync("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles",
+                                  "org.freedesktop.DBus.Properties", "Set",
+                                  GLib.Variant("(ssv)", ("org.freedesktop.UPower.PowerProfiles", "ActiveProfile", GLib.Variant("s", profile))),
+                                  None, Gio.DBusCallFlags.NONE, 5000, None)
+                    actual = bus.call_sync("org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles",
+                                           "org.freedesktop.DBus.Properties", "Get",
+                                           GLib.Variant("(ss)", ("org.freedesktop.UPower.PowerProfiles", "ActiveProfile")),
+                                           None, Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
+                    ok = actual == profile
+                except (GLib.Error, OSError):
+                    pass
+                GLib.idle_add(finish, ok)
+            threading.Thread(target=worker, daemon=True).start()
         def open_details(_, name, scan=False, message="", quiet=False):
             nonlocal bt_cancel, ethernet_confirm, ethernet_snapshot
             ethernet_confirm = False
@@ -839,6 +872,9 @@ class Panel(Gtk.Application):
                 if quiet:
                     GLib.idle_add(lambda: (scroll.get_vadjustment().set_value(position), False)[1])
                 return False
+            if name == "Battery" and power_busy:
+                section("Updating Power Profile…")
+                return
             if name == "Ethernet":
                 if ethernet_busy:
                     section("Ethernet operation in progress…")
@@ -881,6 +917,31 @@ class Panel(Gtk.Application):
                     return
                 elif name == "Battery":
                     groups = []
+                    try:
+                        profile_bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+                        properties = profile_bus.call_sync(
+                            "org.freedesktop.UPower.PowerProfiles", "/org/freedesktop/UPower/PowerProfiles",
+                            "org.freedesktop.DBus.Properties", "GetAll",
+                            GLib.Variant("(s)", ("org.freedesktop.UPower.PowerProfiles",)),
+                            None, Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
+                        available = {item.get("Profile") for item in properties.get("Profiles", [])}
+                        current = properties.get("ActiveProfile")
+                        rows = []
+                        for profile, title, subtitle, icon, color in (
+                            ("power-saver", "Power Saver", "Reduce Power Consumption", "power-profile-power-saver-symbolic", "#4ade80"),
+                            ("balanced", "Balanced", "Balance Performance and Battery Life", "power-profile-balanced-symbolic", "#a78bfa"),
+                            ("performance", "Performance", "Prioritize System Performance", "power-profile-performance-symbolic", "#fbbf24")):
+                            if profile not in available:
+                                continue
+                            active = profile == current
+                            if profile == "performance" and properties.get("PerformanceDegraded"):
+                                subtitle += " · Limited"
+                            rows.append((title, subtitle + (" · Active" if active else ""), icon, active,
+                                         None, None if active else "Select",
+                                         lambda _, value=profile: set_power_profile(value), color))
+                        groups.append(("Power Profile", rows or [("Unavailable", "No Supported Power Profiles", "dialog-information-symbolic")]))
+                    except (GLib.Error, OSError):
+                        groups.append(("Power Profile", [("Unavailable", "Power Profile Service Unavailable", "dialog-information-symbolic")]))
                     try:
                         bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
                         def up_call(path, interface, method, args=None):
