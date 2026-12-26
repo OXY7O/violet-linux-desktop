@@ -68,3 +68,7 @@ button.auth-action:focus-visible { outline: 1px solid #c4b5fd; outline-offset: -
 
 window.violet entry.auth-password { padding: 4px 8px; min-height: 26px; outline: none; }
 window.violet entry.auth-password:focus-within { border-color: #a78bfa; outline: 1px solid #a78bfa; outline-offset: -1px; box-shadow: none; }
+
+window.violet .detail-scroll scrollbar.vertical { margin-left: 8px; }
+window.violet .detail-scroll scrollbar.vertical slider { background: #62596f; }
+window.violet .detail-scroll scrollbar.vertical slider:hover { background: #9380b6; }
