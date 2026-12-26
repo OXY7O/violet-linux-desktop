@@ -7,7 +7,7 @@ hl.config({
         gaps_in = 5, gaps_out = 10, border_size = 2,
         col = { active_border = { colors = {"rgba(8b5cf6ff)"}, angle = 0 },
                 inactive_border = "rgba(383943ff)" },
-        resize_on_border = false, allow_tearing = false, layout = "dwindle",
+        resize_on_border = true, allow_tearing = false, layout = "dwindle",
     },
     decoration = {
         rounding = 6, active_opacity = 1.0, inactive_opacity = 1.0,
