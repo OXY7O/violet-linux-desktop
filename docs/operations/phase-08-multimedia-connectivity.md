@@ -67,3 +67,7 @@ Operator confirmed Title Case deployment accepted. NetworkManager enabled and ac
 ## Native desktop panel discovery
 
 GTK4, libadwaita and libnm installed; GTK4 layer shell and Python GObject available in package metadata. SSH-context NetworkManager permissions include auth/no; graphical-session permissions remain unverified. No active Secret Service observed. Layer-shell discovery from SSH returned no output, inconclusive without explicit graphical display. Operator approved native panel direction and familiar desktop top navigation. Read-only prototype first; no package installation or network changes yet.
+
+## Brightness decrease regression
+
+Graphical isolated tests: absolute 50% PASS, relative decrease to 45% PASS, relative decrease with -n 222 unchanged at 45% FAIL. The option-specific failure is isolated; internal brightnessctl behavior not yet established. Replace the fixed minimum argument with a calculated absolute target, rounded 5% step and ceiling 5% floor. At or below floor, decrease is a no-op. No permission changes. Targeted runtime regression acceptance pending.

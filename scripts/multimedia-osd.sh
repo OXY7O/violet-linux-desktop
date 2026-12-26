@@ -11,7 +11,18 @@ case "${1:-}" in
   speaker-mute) wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle; kind=speaker ;;
   mic-mute) wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle; kind=mic ;;
   brightness-up) brightnessctl -d intel_backlight set 5%+ >/dev/null; kind=brightness ;;
-  brightness-down) brightnessctl -d intel_backlight -n 222 set 5%- >/dev/null; kind=brightness ;;
+  brightness-down)
+    current=$(brightnessctl -d intel_backlight get)
+    max=$(brightnessctl -d intel_backlight max)
+    [[ $current =~ ^[0-9]+$ && $max =~ ^[1-9][0-9]*$ ]] || exit 1
+    step=$(( (max + 10) / 20 ))
+    floor=$(( (max + 19) / 20 ))
+    target=$(( current - step ))
+    if (( current > floor )); then
+      if (( target < floor )); then target=$floor; fi
+      brightnessctl -d intel_backlight set "$target" >/dev/null
+    fi
+    kind=brightness ;;
   *) exit 2 ;;
 esac
 # Do not change lock-screen policy or display OSD when lock state is uncertain.
