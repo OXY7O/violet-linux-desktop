@@ -3,6 +3,18 @@ import threading
 from gi.repository import Gtk, GLib, Gdk
 from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details
 
+def navigation_chevron(left=False):
+    path = "M9 3 L5 7 L9 11" if left else "M5 3 L9 7 L5 11"
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><path d="{path}" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    try:
+        image = Gtk.Image.new_from_paintable(Gdk.Texture.new_from_bytes(GLib.Bytes.new(svg.encode("utf-8"))))
+    except (GLib.Error, AttributeError):
+        image = Gtk.Image.new_from_icon_name("pan-start-symbolic" if left else "pan-end-symbolic")
+    image.set_pixel_size(14)
+    image.set_halign(Gtk.Align.CENTER)
+    image.set_valign(Gtk.Align.CENTER)
+    return image
+
 def populate(content, header):
     refresh = Gtk.Button(label="Refresh")
     header.append(refresh)
@@ -202,8 +214,7 @@ def populate(content, header):
                         if active_group:
                             button = Gtk.Button()
                             button.add_css_class("detail-chevron")
-                            chevron = Gtk.Image.new_from_icon_name("go-next-symbolic")
-                            chevron.set_pixel_size(16)
+                            chevron = navigation_chevron()
                             button.set_child(chevron)
                             button.set_tooltip_text("Connection Details")
                             button.connect("clicked", lambda widget, a=ssid, b=freq, c=signal, d=security: show_details(widget, a, b, c, d))
