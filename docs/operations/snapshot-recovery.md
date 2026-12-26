@@ -40,3 +40,64 @@ if [ -e /.snapshots ]; then sudo ls -ld /.snapshots; else echo SNAPSHOT_DIRECTOR
 ```
 
 Stop on installation errors. Do not create a Snapper configuration, enable timers or create subvolumes yet. Review package readback and any changes caused by the full system upgrade, including kernel updates, before configuring the dedicated snapshot mount. Installation and recovery tests remain pending.
+
+## Snapper installation acceptance and dedicated mount
+
+Snapper 0.13.2 installed; no configurations or snapshot directory existed, timers were disabled, and all Btrfs device error counters were zero. Package installation: PASS.
+
+Create the root configuration and inspect its initial empty snapshot subvolume:
+
+```bash
+sudo snapper -c root create-config /
+sudo snapper list-configs
+sudo btrfs subvolume show /.snapshots
+sudo snapper -c root list
+```
+
+Stop if snapshots already exist. Keep timers disabled. Create the dedicated top-level subvolume and replace only the empty initial snapshot subvolume:
+
+```bash
+(
+ set -euo pipefail
+ ROOT_DEV="$(findmnt -n -o SOURCE /)"
+ ROOT_DEV="${ROOT_DEV%%\[*}"
+ sudo mkdir -p /mnt/oxy7-btrfs
+ sudo mount -o subvolid=5 "$ROOT_DEV" /mnt/oxy7-btrfs
+ trap 'sudo umount /mnt/oxy7-btrfs' EXIT
+ sudo test ! -e /mnt/oxy7-btrfs/@snapshots
+ sudo test -z "$(sudo ls -A /.snapshots)"
+ sudo btrfs subvolume create /mnt/oxy7-btrfs/@snapshots
+ sudo btrfs subvolume delete /.snapshots
+ sudo mkdir -m 750 /.snapshots
+)
+```
+
+Configure the persistent mount using the actual filesystem UUID locally, never publish it:
+
+```bash
+(
+ set -euo pipefail
+ UUID="$(findmnt -n -o UUID /)"
+ test -n "$UUID"
+ if findmnt --fstab --mountpoint /.snapshots >/dev/null; then exit 1; fi
+ sudo cp -a /etc/fstab "/etc/fstab.backup-$(date +%Y%m%d-%H%M%S)"
+ printf 'UUID=%s /.snapshots btrfs rw,relatime,compress=zstd:3,space_cache=v2,subvol=@snapshots 0 0\n' "$UUID" | sudo tee -a /etc/fstab >/dev/null
+ sudo systemctl daemon-reload
+ sudo mount /.snapshots
+ sudo chmod 750 /.snapshots
+)
+```
+
+Validate:
+
+```bash
+findmnt -no TARGET,FSTYPE,OPTIONS /.snapshots
+sudo btrfs subvolume list -t /
+sudo findmnt --verify
+sudo stat -c '%a %U:%G %n' /.snapshots
+sudo snapper list-configs
+sudo snapper -c root list
+sudo btrfs device stats /
+```
+
+Stop on errors; do not reboot with an invalid fstab. If the mount fails, restore the just-created fstab backup after checking no unrelated edits occurred, reload systemd, and reconcile the snapshot directory before retrying. Do not delete a populated snapshot subvolume. Dedicated mount and configuration acceptance remain pending. Do not enable timers or create snapshots until validation passes.
