@@ -65,3 +65,6 @@ button.auth-action:hover { background: #41424d; }
 button.auth-primary { background: #7950ce; color: white; }
 button.auth-primary:hover { background: #8b5cf6; }
 button.auth-action:focus-visible { outline: 1px solid #c4b5fd; outline-offset: -2px; }
+
+window.violet entry.auth-password { padding: 4px 8px; min-height: 26px; outline: none; }
+window.violet entry.auth-password:focus-within { border-color: #a78bfa; outline: 1px solid #a78bfa; outline-offset: -1px; box-shadow: none; }
