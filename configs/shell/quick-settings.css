@@ -17,3 +17,7 @@ button.panel-close { min-width: 32px; min-height: 32px; padding: 0; color: #ffff
 button.panel-close:hover { background: #49365f; }
 button.panel-close:focus-visible { outline: 1px solid #a78bfa; outline-offset: -2px; }
 button.panel-close image { color: #ffffff; }
+
+scale trough { background: #383943; min-height: 6px; border-radius: 5px; border: none; box-shadow: none; }
+scale highlight { background: #8b5cf6; border-radius: 5px; border: none; }
+scale slider { background: #e5e7eb; min-width: 12px; min-height: 12px; border-radius: 50%; border: none; box-shadow: none; }

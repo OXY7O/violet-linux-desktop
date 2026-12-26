@@ -37,3 +37,7 @@ Operator screenshot confirms compact top-right overlay and live status rendering
 Combined preview screenshot shows compact panel with corrected spacing and active states. Operator reports close glyph insufficiently visible. Replace text glyph with native 16px symbolic icon, minimum 28px target, neutral hover, keyboard focus outline and accessible label. Runtime acceptance pending.
 
 Close button v3 visual rejected by operator: insufficient differentiation. Increase symbolic icon to 22px, explicit 32px target and permanent neutral background with Violet hover. Runtime review pending.
+
+## Functional preview
+
+Operator accepted v4 close button appearance. Add debounced volume and brightness sliders, native commands, 0–100% volume and 5–100% brightness, blocked callbacks during readback and cleanup of pending writes on close. Network tiles remain read-only. Runtime validation pending; synchronous command latency and polling remain prototype limitations. No permanent deployment.

@@ -74,17 +74,47 @@ class Panel(Gtk.Application):
             grid.attach(tile,i%2,i//2,1,1)
             labels[name]=(tile,status)
         bars={}
+        handlers={}
+        pending={}
+        def apply_value(name):
+            pending.pop(name, None)
+            value=round(bars[name][0].get_value())
+            args=("wpctl","set-volume","-l","1","@DEFAULT_AUDIO_SINK@",f"{value}%") if name=="Volume" else ("brightnessctl","-d","intel_backlight","set",f"{max(5,value)}%")
+            try:
+                subprocess.run(args, check=True, timeout=2, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                footer.set_text("Audio & Brightness Controls")
+            except (OSError, subprocess.SubprocessError):
+                footer.set_text(f"{name} Update Failed")
+            return False
+        def changed(scale,name):
+            bars[name][1].set_text(f"{scale.get_value():.0f}%")
+            if name in pending:
+                GLib.source_remove(pending[name])
+            pending[name]=GLib.timeout_add(150,apply_value,name)
+        def sync(name,value):
+            if name not in pending:
+                scale,label=bars[name]
+                scale.handler_block(handlers[name])
+                scale.set_value(value*100)
+                scale.handler_unblock(handlers[name])
+                label.set_text(f"{value:.0%}")
+                scale.set_sensitive(True)
         for name, icon in [("Volume","audio-volume-high-symbolic"),("Brightness","display-brightness-symbolic")]:
             row=Gtk.Box(spacing=10)
             row.append(Gtk.Image.new_from_icon_name(icon))
-            bar=Gtk.ProgressBar(hexpand=True, valign=Gtk.Align.CENTER)
+            bar=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 5 if name=="Brightness" else 0, 100, 1)
+            bar.set_hexpand(True)
+            bar.set_draw_value(False)
+            bar.set_sensitive(False)
+            bar.update_property([Gtk.AccessibleProperty.LABEL], [name])
             row.append(bar)
             label=Gtk.Label(label="—")
             label.set_width_chars(5)
             row.append(label)
             box.append(row)
             bars[name]=(bar,label)
-        footer=Gtk.Label(label="Read-Only Preview", xalign=0)
+            handlers[name]=bar.connect("value-changed",changed,name)
+        footer=Gtk.Label(label="Audio & Brightness Controls", xalign=0)
         footer.add_css_class("muted")
         box.append(footer)
         def refresh():
@@ -109,20 +139,28 @@ class Panel(Gtk.Application):
             volume=command("wpctl","get-volume","@DEFAULT_AUDIO_SINK@")
             try:
                 v=float(volume.split()[1])
-                bars["Volume"][0].set_fraction(max(0,min(1,v)))
-                bars["Volume"][1].set_text("Muted" if "[MUTED]" in volume else f"{v:.0%}")
+                sync("Volume",max(0,min(1,v)))
+                if "[MUTED]" in volume and "Volume" not in pending:
+                    bars["Volume"][1].set_text("Muted")
             except (ValueError,IndexError):
                 bars["Volume"][1].set_text("—")
+                bars["Volume"][0].set_sensitive(False)
             try:
                 v=int(command("brightnessctl","-d","intel_backlight","get"))/int(command("brightnessctl","-d","intel_backlight","max"))
-                bars["Brightness"][0].set_fraction(max(0,min(1,v)))
-                bars["Brightness"][1].set_text(f"{v:.0%}")
+                sync("Brightness",max(0,min(1,v)))
             except (ValueError,ZeroDivisionError):
                 bars["Brightness"][1].set_text("—")
+                bars["Brightness"][0].set_sensitive(False)
             return True
         refresh()
         timer=GLib.timeout_add_seconds(3,refresh)
-        win.connect("close-request",lambda *_: (GLib.source_remove(timer),False)[1])
+        def cleanup(*_):
+            GLib.source_remove(timer)
+            for source in pending.values():
+                GLib.source_remove(source)
+            pending.clear()
+            return False
+        win.connect("close-request",cleanup)
         keys=Gtk.EventControllerKey()
         def key(_,keyval,*args):
             if keyval==Gdk.KEY_Escape:
