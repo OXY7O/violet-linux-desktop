@@ -49,3 +49,7 @@ Operator confirmed functional Quick Settings 7/7 PASS. Wire the temporary top ba
 ## Responsiveness investigation
 
 Operator reports perceptible hover/click/open delay. Disable CSS transition on Quick Settings indicator for isolated comparison. Measure cold activation and initial refresh before introducing resident lifecycle. Bus ownership polling is not a visibility event; production should use explicit visibility state and a resident session-scoped process with lock/logout cleanup. Target warm activation under 150 ms, not yet measured. No permanent deployment.
+
+## Resident preview
+
+Operator reports delay persists after CSS-only change. Prewarm a temporary session-bound GTK application, retain the window and toggle visibility through D-Bus without spawning Python on click. Visibility marker replaces bus ownership for active styling; Waybar still polls once per second. Stop transient service and remove marker on preview restoration. Existing polling and synchronous refresh remain limitations; animation and lock lifecycle not yet implemented. Runtime acceptance pending.

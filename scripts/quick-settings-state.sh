@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-if busctl --user --no-pager status org.oxy7.QuickSettingsPreview >/dev/null 2>&1; then
+if [[ -f "${XDG_RUNTIME_DIR:?}/oxy7-quick-settings-visible" ]] && systemctl --user is-active --quiet oxy7-quick-settings-preview.service; then
     printf '%s\n' '{"text":"","class":"active"}'
 else
     printf '%s\n' '{"text":"","class":"inactive"}'

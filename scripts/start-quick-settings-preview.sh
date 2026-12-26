@@ -6,4 +6,4 @@ lib=/usr/lib/libgtk4-layer-shell.so
 [[ -n ${WAYLAND_DISPLAY:-} ]] || { echo "Wayland display missing" >&2; exit 1; }
 export GDK_BACKEND=wayland
 export LD_PRELOAD="$lib"
-exec python3 "$root/scripts/quick-settings-preview.py"
+exec python3 "$root/scripts/quick-settings-preview.py" "$@"

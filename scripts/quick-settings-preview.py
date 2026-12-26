@@ -17,14 +17,21 @@ class Panel(Gtk.Application):
     def __init__(self):
         super().__init__(application_id="org.oxy7.QuickSettingsPreview")
     def do_activate(self):
-        if self.get_active_window():
-            self.get_active_window().close()
+        if getattr(self, "panel", None):
+            self.panel.set_visible(not self.panel.get_visible())
             return
+        self.build_panel()
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        self.hold()
+    def build_panel(self):
         if not Layer.is_supported():
             print('LAYER_SHELL_UNAVAILABLE', flush=True)
             self.quit()
             return
         win = Gtk.ApplicationWindow(application=self)
+        self.panel = win
+        win.connect("notify::visible", self.visibility_changed)
         Layer.init_for_window(win)
         Layer.set_namespace(win, 'oxy7-quick-settings-preview')
         Layer.set_layer(win, Layer.Layer.OVERLAY)
@@ -53,7 +60,7 @@ class Panel(Gtk.Application):
         close.set_size_request(32, 32)
         close.set_tooltip_text("Close Quick Settings")
         close.update_property([Gtk.AccessibleProperty.LABEL], ["Close Quick Settings"])
-        close.connect("clicked", lambda *_: win.close())
+        close.connect("clicked", lambda *_: win.hide())
         header.append(close)
         box.append(header)
         nm = NM.Client.new(None)
@@ -160,15 +167,26 @@ class Panel(Gtk.Application):
                 GLib.source_remove(source)
             pending.clear()
             return False
-        win.connect("close-request",cleanup)
+        win.connect("close-request",lambda *_: (win.hide(), True)[1])
         keys=Gtk.EventControllerKey()
         def key(_,keyval,*args):
             if keyval==Gdk.KEY_Escape:
-                win.close()
+                win.hide()
                 return True
             return False
         keys.connect("key-pressed",key)
         win.add_controller(keys)
-        win.present()
+        if "--warm" not in __import__("sys").argv:
+            win.present()
+        else:
+            win.realize()
+    def visibility_changed(self, win, *_):
+        import os
+        state = Path(os.environ["XDG_RUNTIME_DIR"]) / "oxy7-quick-settings-visible"
+        if win.get_visible():
+            state.touch(mode=0o600)
+        else:
+            state.unlink(missing_ok=True)
 
-Panel().run(None)
+app=Panel()
+app.run([__import__("sys").argv[0]])
