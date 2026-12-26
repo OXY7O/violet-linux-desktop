@@ -2,6 +2,7 @@
 import threading
 from gi.repository import Gtk, GLib
 from ..backends.system import snapshot, service_health, SERVICES
+from ..backends.hardware import summary as hardware_summary
 
 def populate(content, header):
     sections = (
@@ -89,6 +90,45 @@ def populate(content, header):
         service_labels[name] = value
     services.append(grid)
     content.append(services)
+    hardware = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    hardware.add_css_class("section")
+    title = Gtk.Label(label="Hardware & Connectivity", xalign=0)
+    title.add_css_class("section-title")
+    hardware.append(title)
+    hardware_grid = Gtk.FlowBox()
+    hardware_grid.set_selection_mode(Gtk.SelectionMode.NONE)
+    hardware_grid.set_homogeneous(True)
+    hardware_grid.set_min_children_per_line(1)
+    hardware_grid.set_max_children_per_line(3)
+    hardware_grid.set_column_spacing(10)
+    hardware_grid.set_row_spacing(10)
+    hardware_labels = {}
+    for key, name, icon in (
+        ("wifi", "Wi-Fi", "network-wireless-symbolic"),
+        ("ethernet", "Ethernet", "network-wired-symbolic"),
+        ("bluetooth", "Bluetooth", "bluetooth-symbolic"),
+        ("battery", "Battery", "battery-symbolic"),
+        ("graphics", "Graphics", "video-display-symbolic"),
+        ("usb", "USB Devices", "drive-removable-media-symbolic"),
+    ):
+        tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        tile.add_css_class("service-tile")
+        tile.set_size_request(210, -1)
+        row = Gtk.Box(spacing=10)
+        image = Gtk.Image.new_from_icon_name(icon)
+        image.set_pixel_size(18)
+        row.append(image)
+        row.append(Gtk.Label(label=name, xalign=0))
+        tile.append(row)
+        value = Gtk.Label(label="Loading…", xalign=0, wrap=True)
+        detail = Gtk.Label(label="", xalign=0, wrap=True)
+        detail.add_css_class("muted")
+        tile.append(value)
+        tile.append(detail)
+        hardware_grid.append(tile)
+        hardware_labels[key] = (value, detail)
+    hardware.append(hardware_grid)
+    content.append(hardware)
     busy = False
     timer = 0
     def load(*_):
@@ -103,6 +143,10 @@ def populate(content, header):
             except (OSError, ValueError, IndexError):
                 data = {}
             health = service_health()
+            try:
+                devices = hardware_summary()
+            except (OSError, ValueError, RuntimeError):
+                devices = {}
             def done():
                 nonlocal busy
                 busy = False
@@ -123,6 +167,10 @@ def populate(content, header):
                 for cls in ("service-active", "service-failed", "muted"):
                     summary.remove_css_class(cls)
                 summary.add_css_class("service-active" if active == len(service_labels) else "service-failed" if "Failed" in health.values() else "muted")
+                for key, (value, detail) in hardware_labels.items():
+                    status, description = devices.get(key, ("Unavailable", ""))
+                    value.set_text(status)
+                    detail.set_text(description)
                 refresh.set_sensitive(True)
                 return False
             GLib.idle_add(done)
