@@ -1,0 +1,25 @@
+window.violet { background: #1c1d25; color: #e5e7eb; border: 1px solid #383943; border-radius: 12px; font-family: Inter, sans-serif; font-size: 12px; }
+.panel { padding: 16px; }
+.heading { font-size: 15px; font-weight: 600; }
+.tile { background: #292a32; border-radius: 8px; padding: 10px; }
+.tile.active { background: #392b53; }
+.muted { color: #a9aab5; font-size: 11px; }
+button { background: transparent; color: #e5e7eb; border: none; box-shadow: none; border-radius: 5px; }
+button:hover { background: #30313b; }
+progressbar trough { background: #383943; border-radius: 5px; min-height: 6px; }
+progressbar progress { background: #8b5cf6; border-radius: 5px; min-height: 6px; }
+
+.tile image { color: #e5e7eb; }
+.tile.active image { color: #c4b5fd; }
+progressbar trough, progressbar progress { border: none; box-shadow: none; background-image: none; }
+
+button.panel-close { min-width: 32px; min-height: 32px; padding: 0; color: #ffffff; background: #30313b; border-radius: 6px; }
+button.panel-close:hover { background: #49365f; }
+button.panel-close:focus-visible { outline: 1px solid #a78bfa; outline-offset: -2px; }
+button.panel-close image { color: #ffffff; }
+
+scale trough { background: #383943; min-height: 6px; border-radius: 5px; border: none; box-shadow: none; }
+scale highlight { background: #8b5cf6; border-radius: 5px; border: none; }
+scale slider { background: #e5e7eb; min-width: 12px; min-height: 12px; border-radius: 50%; border: none; box-shadow: none; }
+
+window.violet button, window.violet scale, window.violet scale slider { transition: none; }
