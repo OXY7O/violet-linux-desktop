@@ -127,7 +127,7 @@ class Panel(Gtk.Application):
             label = Gtk.Label(label=text, xalign=0, wrap=True, max_width_chars=32)
             label.add_css_class("muted")
             detail_body.append(label)
-        def card(title, subtitle, icon, active=False):
+        def card(title, subtitle, icon, active=False, device_path=None, method=None):
             row = Gtk.Box(spacing=10)
             row.add_css_class("tile")
             if active:
@@ -143,6 +143,12 @@ class Panel(Gtk.Application):
             label.add_css_class("muted")
             content.append(label)
             row.append(content)
+            if device_path and method:
+                button = Gtk.Button(label=method)
+                button.add_css_class("network-action")
+                button.set_valign(Gtk.Align.CENTER)
+                button.connect("clicked", lambda *_: bt_device_operation(device_path, method))
+                row.append(button)
             detail_body.append(row)
         wifi_operation = False
         def wifi_details(rescan=False, message=""):
@@ -509,7 +515,46 @@ class Panel(Gtk.Application):
                 device.request_scan_async(None, scanned, None)
             else:
                 show()
-        def open_details(_, name, scan=False):
+        bt_operation = False
+        def bt_device_operation(path, method):
+            nonlocal bt_operation
+            if bt_operation or not bt_scan_lock.acquire(blocking=False):
+                return
+            bt_operation = True
+            bt_refresh.set_sensitive(False)
+            clear_details()
+            section("Connecting…" if method == "Connect" else "Disconnecting…")
+            def finish(message):
+                nonlocal bt_operation
+                bt_operation = False
+                if stack.get_visible_child_name() == "details" and detail_title.get_text() == "Bluetooth":
+                    open_details(None, "Bluetooth", message=message)
+                return False
+            def worker():
+                message = "Bluetooth operation failed. Try again."
+                try:
+                    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+                    props = bus.call_sync("org.bluez", path, "org.freedesktop.DBus.Properties",
+                                          "GetAll", GLib.Variant("(s)", ("org.bluez.Device1",)), None,
+                                          Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
+                    if method == "Connect" and not props.get("Paired"):
+                        message = "Pair this device before connecting."
+                    else:
+                        desired = method == "Connect"
+                        if bool(props.get("Connected")) != desired:
+                            bus.call_sync("org.bluez", path, "org.bluez.Device1", method,
+                                          None, None, Gio.DBusCallFlags.NONE, 30000, None)
+                        state = bus.call_sync("org.bluez", path, "org.freedesktop.DBus.Properties",
+                                              "Get", GLib.Variant("(ss)", ("org.bluez.Device1", "Connected")), None,
+                                              Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
+                        message = "" if bool(state) == desired else "Connection state not confirmed. Refresh to check."
+                except (GLib.Error, OSError):
+                    pass
+                finally:
+                    bt_scan_lock.release()
+                    GLib.idle_add(finish, message)
+            threading.Thread(target=worker, daemon=True).start()
+        def open_details(_, name, scan=False, message=""):
             nonlocal bt_cancel
             bt_cancel.set()
             bt_cancel = threading.Event()
@@ -527,11 +572,17 @@ class Panel(Gtk.Application):
             clear_details()
             section("Scanning for devices…" if scan else "Checking…")
             stack.set_visible_child_name("details")
+            if name == "Bluetooth" and bt_operation:
+                clear_details()
+                section("Bluetooth operation in progress…")
+                return
             def finish(groups):
                 if generation != detail_generation or stack.get_visible_child_name() != "details":
                     return False
                 clear_details()
                 bt_refresh.set_sensitive(name == "Bluetooth")
+                if message:
+                    section(message)
                 for heading, rows in groups:
                     section(heading)
                     for row in rows:
@@ -593,15 +644,15 @@ class Panel(Gtk.Application):
                                 "bluetooth-symbolic")])]
                         else:
                             connected, paired, available = [], [], []
-                            for interfaces in objects.values():
+                            for path, interfaces in objects.items():
                                 props = interfaces.get("org.bluez.Device1")
                                 if not props or props.get("Adapter") not in powered:
                                     continue
                                 title = props.get("Alias") or props.get("Name") or props.get("Address") or "Unknown device"
                                 if props.get("Connected"):
-                                    connected.append((title, "Connected", "bluetooth-symbolic", True))
+                                    connected.append((title, "Connected", "bluetooth-symbolic", True, path, "Disconnect"))
                                 elif props.get("Paired"):
-                                    paired.append((title, "Paired · Disconnected", "bluetooth-symbolic"))
+                                    paired.append((title, "Paired · Disconnected", "bluetooth-symbolic", False, path, "Connect"))
                                 else:
                                     available.append((title, "Previously discovered", "bluetooth-symbolic"))
                             groups = [
