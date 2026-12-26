@@ -11,6 +11,11 @@ def build_page(name, description):
     subtitle = Gtk.Label(label=description, xalign=0, wrap=True)
     subtitle.add_css_class("muted")
     content.append(subtitle)
+    if name == "Overview":
+        from .overview import populate
+        populate(content)
+        scroll.set_child(content)
+        return scroll
     section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     section.add_css_class("section")
     section.append(Gtk.Label(label="Navigation Preview", xalign=0))
