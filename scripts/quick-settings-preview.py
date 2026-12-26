@@ -587,13 +587,106 @@ class Panel(Gtk.Application):
               <method name="RequestAuthorization"><arg type="o" direction="in"/></method>
               <method name="AuthorizeService"><arg type="o" direction="in"/><arg type="s" direction="in"/></method>
             </interface></node>"""
-            interactive = threading.Event()
+            pending = None
+            agent_owner = None
+            def reject_pending():
+                nonlocal pending
+                if pending is not None:
+                    invocation = pending
+                    pending = None
+                    invocation.return_dbus_error("org.bluez.Error.Canceled", "Pairing cancelled")
+            def cancel_ui():
+                reject_pending()
+                cancel.cancel()
+            def watch_cancel():
+                if cancel.is_cancelled():
+                    reject_pending()
+                    return False
+                return bt_pair_cancel is cancel
+            GLib.timeout_add(100, watch_cancel)
             def agent_call(connection, sender, object_path, interface, method, parameters, invocation):
+                nonlocal pending
+                if sender != agent_owner:
+                    invocation.return_dbus_error("org.bluez.Error.Rejected", "Unexpected sender")
+                    return
                 if method in ("Release", "Cancel"):
+                    cancel_ui()
                     invocation.return_value(None)
                     return
-                interactive.set()
-                invocation.return_dbus_error("org.bluez.Error.Rejected", "Interactive authentication not yet supported")
+                args = parameters.unpack()
+                if not args or args[0] != path or cancel.is_cancelled() or not win.get_visible() or detail_title.get_text() != "Bluetooth" or stack.get_visible_child_name() != "details":
+                    invocation.return_dbus_error("org.bluez.Error.Rejected", "No matching pairing session")
+                    return
+                if method == "AuthorizeService":
+                    invocation.return_dbus_error("org.bluez.Error.Rejected", "Service authorization not supported")
+                    return
+                if pending is not None:
+                    invocation.return_dbus_error("org.bluez.Error.Rejected", "Authentication already pending")
+                    return
+                clear_details()
+                scroll.set_min_content_height(0)
+                detail_body.set_spacing(6)
+                heading = Gtk.Label(label="Bluetooth authentication", xalign=0)
+                heading.add_css_class("auth-title")
+                detail_body.append(heading)
+                entry = None
+                display = method in ("DisplayPinCode", "DisplayPasskey")
+                if method in ("RequestPinCode", "RequestPasskey"):
+                    section("Enter the pairing PIN." if method == "RequestPinCode" else "Enter the numeric passkey.")
+                    entry = Gtk.Entry()
+                    entry.add_css_class("auth-password")
+                    entry.set_max_length(16 if method == "RequestPinCode" else 6)
+                    detail_body.append(entry)
+                elif method in ("RequestConfirmation", "DisplayPinCode", "DisplayPasskey"):
+                    section("Verify the code on both devices." if method == "RequestConfirmation" else "Enter this code on the other device.")
+                    code = str(args[1]) if method == "DisplayPinCode" else f"{args[1]:06d}"
+                    label = Gtk.Label(label=code)
+                    label.add_css_class("auth-title")
+                    detail_body.append(label)
+                    if method == "DisplayPasskey":
+                        section(f"Digits entered: {args[2]}/6")
+                elif method == "RequestAuthorization":
+                    section("Allow pairing with the selected device?")
+                else:
+                    invocation.return_dbus_error("org.bluez.Error.Rejected", "Unsupported authentication")
+                    return
+                actions = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+                stop = Gtk.Button(label="Cancel")
+                stop.add_css_class("auth-action")
+                stop.connect("clicked", lambda *_: cancel_ui())
+                actions.append(stop)
+                if display:
+                    invocation.return_value(None)
+                else:
+                    pending = invocation
+                    accept = Gtk.Button(label="Confirm" if method == "RequestConfirmation" else "Pair")
+                    accept.add_css_class("auth-action")
+                    accept.add_css_class("auth-primary")
+                    def valid():
+                        if entry is None:
+                            return True
+                        value = entry.get_text()
+                        return bool(value) if method == "RequestPinCode" else value.isascii() and value.isdigit() and len(value) <= 6
+                    def submit(*_):
+                        nonlocal pending
+                        if pending is not invocation or cancel.is_cancelled() or not valid():
+                            return
+                        value = entry.get_text() if entry is not None else ""
+                        pending = None
+                        if entry is not None:
+                            entry.set_text("")
+                        invocation.return_value(GLib.Variant("(s)", (value,)) if method == "RequestPinCode" else GLib.Variant("(u)", (int(value),)) if method == "RequestPasskey" else None)
+                        clear_details()
+                        section("Pairing…")
+                        detail_body.append(Gtk.Button(label="Cancel"))
+                        detail_body.get_last_child().connect("clicked", lambda *_: cancel_ui())
+                    accept.set_sensitive(valid())
+                    if entry is not None:
+                        entry.connect("changed", lambda *_: accept.set_sensitive(valid()))
+                        entry.connect("activate", submit)
+                    accept.connect("clicked", submit)
+                    actions.append(accept)
+                detail_body.append(actions)
             def finish(message):
                 nonlocal bt_operation, bt_pair_cancel
                 bt_operation = False
@@ -612,6 +705,7 @@ class Panel(Gtk.Application):
                 finish("Pairing agent unavailable.")
                 return
             def worker():
+                nonlocal agent_owner
                 registered = False
                 started = False
                 message = "Pairing failed. Try again."
@@ -619,6 +713,7 @@ class Panel(Gtk.Application):
                     return bus.call_sync("org.bluez", obj, interface, method, args, None,
                                          Gio.DBusCallFlags.NONE, timeout, cancellable)
                 try:
+                    agent_owner = bus.call_sync("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetNameOwner", GLib.Variant("(s)", ("org.bluez",)), None, Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
                     call("/org/bluez", "org.bluez.AgentManager1", "RegisterAgent",
                          GLib.Variant("(os)", (agent_path, "KeyboardDisplay")))
                     registered = True
@@ -629,8 +724,7 @@ class Panel(Gtk.Application):
                                      GLib.Variant("(ss)", ("org.bluez.Device1", "Paired"))).unpack()[0]
                         message = "" if state else "Pairing state not confirmed."
                 except (GLib.Error, OSError):
-                    if interactive.is_set():
-                        message = "This device requires interactive authentication."
+                    message = "Pairing failed or authentication rejected. Try again."
                 finally:
                     if cancel.is_cancelled():
                         message = "Pairing cancelled."
@@ -646,6 +740,7 @@ class Panel(Gtk.Application):
                         except GLib.Error:
                             message = "Pairing agent cleanup failed. Restart preview before retry."
                     def cleanup():
+                        reject_pending()
                         bus.unregister_object(registration)
                         return finish(message)
                     GLib.idle_add(cleanup)
