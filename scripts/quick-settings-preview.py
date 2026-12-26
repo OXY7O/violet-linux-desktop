@@ -59,7 +59,7 @@ class Panel(Gtk.Application):
         detail_header = Gtk.Box(spacing=8)
         def navigation_chevron(left=False):
             path = "M9 3 L5 7 L9 11" if left else "M5 3 L9 7 L5 11"
-            svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><path d="{path}" fill="none" stroke="#b8a6d4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+            svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 14 14"><path d="{path}" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
             try:
                 image = Gtk.Image.new_from_paintable(Gdk.Texture.new_from_bytes(GLib.Bytes.new(svg.encode("utf-8"))))
             except (GLib.Error, AttributeError):
@@ -137,10 +137,7 @@ class Panel(Gtk.Application):
                 row.add_css_class("active")
             image = Gtk.Image.new_from_icon_name(icon)
             image.set_pixel_size(18)
-            if icon_color:
-                provider = Gtk.CssProvider()
-                provider.load_from_data(f"image {{ color: {icon_color}; }}".encode())
-                image.get_style_context().add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+            tint_icon(image, "#ffffff")
             row.append(image)
             content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             content.set_hexpand(True)
@@ -148,6 +145,10 @@ class Panel(Gtk.Application):
             content.append(label)
             label = Gtk.Label(label=subtitle, xalign=0, wrap=True)
             label.add_css_class("muted")
+            if icon_color in ("#f87171", "#fbbf24") and title not in ("Performance", "Night Light"):
+                provider = Gtk.CssProvider()
+                provider.load_from_data(f"label {{ color: {icon_color}; }}".encode())
+                label.get_style_context().add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
             content.append(label)
             row.append(content)
             if method and (device_path or callback):
@@ -414,7 +415,7 @@ class Panel(Gtk.Application):
                     row.add_css_class("network-row")
                     image = Gtk.Image.new_from_icon_name("network-wireless-symbolic")
                     image.set_pixel_size(18)
-                    tint_icon(image, "#4ade80" if active else "#60a5fa" if strength >= 55 else "#fbbf24" if strength >= 30 else "#f87171")
+                    tint_icon(image, "#ffffff")
                     row.append(image)
                     labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
                     title = Gtk.Label(label=name, xalign=0, max_width_chars=18)
