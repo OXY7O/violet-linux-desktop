@@ -959,8 +959,7 @@ class Panel(Gtk.Application):
                         persist_display_preference(target)
                     except OSError:
                         message = "Preference Save Failed"
-                if display_visible():
-                    open_details(None, "Display", message=message)
+                footer.set_text(message)
                 return False
             def worker():
                 result = command("hyprctl", "hyprsunset", "temperature", str(target))
@@ -1128,39 +1127,78 @@ class Panel(Gtk.Application):
                 handler = scale.connect("value-changed", lambda widget: source.set_value(widget.get_value()))
                 GLib.timeout_add(200, update)
                 section("Night Light")
-                if temp is None:
-                    card("Night Light", "Backend Unavailable", "weather-clear-night-symbolic")
+                night = Gtk.Box(spacing=10)
+                night.add_css_class("tile")
+                image = Gtk.Image.new_from_icon_name("weather-clear-night-symbolic")
+                tint_icon(image, "#ffffff")
+                night.append(image)
+                status = Gtk.Label(xalign=0, hexpand=True)
+                night.append(status)
+                toggle = Gtk.Button()
+                toggle.add_css_class("network-action")
+                night.append(toggle)
+                detail_body.append(night)
+                temperature_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+                heading = Gtk.Label(label="Color Temperature", xalign=0)
+                heading.add_css_class("muted")
+                temperature_box.append(heading)
+                temperature_row = Gtk.Box(spacing=10)
+                slider = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 2500, 6400, 100)
+                slider.set_draw_value(False)
+                slider.set_round_digits(0)
+                slider.set_hexpand(True)
+                value = Gtk.Label()
+                temperature_row.append(slider)
+                temperature_row.append(value)
+                temperature_box.append(temperature_row)
+                detail_body.append(temperature_box)
+                actual = temp
+                reading = False
+                def sync_temperature(current):
+                    nonlocal actual
+                    actual = current
+                    enabled = current is not None and current < 6500
+                    status.set_text("Backend Unavailable" if current is None else "Enabled" if enabled else "Disabled")
+                    toggle.set_label("Disable" if enabled else "Enable")
+                    toggle.set_sensitive(current is not None)
+                    (night.add_css_class if enabled else night.remove_css_class)("active")
+                    temperature_box.set_visible(enabled)
+                    if enabled:
+                        slider.handler_block(slider_handler)
+                        slider.set_value(max(2500, min(6400, current)))
+                        slider.handler_unblock(slider_handler)
+                        value.set_text(f"{current} K")
+                def apply():
+                    nonlocal display_pending
+                    display_pending = 0
+                    if display_visible() and generation == detail_generation:
+                        display_set(int(slider.get_value()))
                     return False
-                enabled = temp < 6500
-                card("Night Light", "Enabled" if enabled else "Disabled",
-                     "weather-clear-night-symbolic", enabled, method="Disable" if enabled else "Enable",
-                     callback=lambda *_: display_set(6500 if enabled else display_preferred),
-                     icon_color="#fbbf24" if enabled else None)
-                if enabled:
-                    section("Color Temperature")
-                    row = Gtk.Box(spacing=10)
-                    slider = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 2500, 6400, 100)
-                    slider.set_draw_value(False)
-                    slider.set_round_digits(0)
-                    slider.set_hexpand(True)
-                    slider.set_value(max(2500, min(6400, temp)))
-                    value = Gtk.Label(label=f"{temp} K")
-                    row.append(slider)
-                    row.append(value)
-                    detail_body.append(row)
-                    def apply():
-                        nonlocal display_pending
-                        display_pending = 0
-                        if display_visible() and slider.get_parent() is not None and row.get_parent() is not None:
-                            display_set(int(slider.get_value()))
+                def changed(widget):
+                    nonlocal display_pending
+                    value.set_text(f"{int(widget.get_value())} K")
+                    if display_pending:
+                        GLib.source_remove(display_pending)
+                    display_pending = GLib.timeout_add(350, apply)
+                slider_handler = slider.connect("value-changed", changed)
+                toggle.connect("clicked", lambda *_: display_set(6500 if actual is not None and actual < 6500 else display_preferred))
+                sync_temperature(temp)
+                def poll():
+                    nonlocal reading
+                    if generation != detail_generation or not display_visible():
                         return False
-                    def changed(widget):
-                        nonlocal display_pending
-                        value.set_text(f"{int(widget.get_value())} K")
-                        if display_pending:
-                            GLib.source_remove(display_pending)
-                        display_pending = GLib.timeout_add(350, apply)
-                    slider.connect("value-changed", changed)
+                    if reading or display_busy or display_pending:
+                        return True
+                    reading = True
+                    def finish(current):
+                        nonlocal reading
+                        reading = False
+                        if generation == detail_generation and display_visible() and not display_busy and not display_pending:
+                            sync_temperature(current)
+                        return False
+                    threading.Thread(target=lambda: GLib.idle_add(finish, read_temperature()), daemon=True).start()
+                    return True
+                GLib.timeout_add_seconds(2, poll)
                 schedule_controls()
                 return False
             threading.Thread(target=lambda: GLib.idle_add(render, read_temperature()), daemon=True).start()
