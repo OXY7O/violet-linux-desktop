@@ -14,3 +14,52 @@ free -h
 ```
 
 Proposed packages: Hyprland, Kitty, Hyprland and GTK desktop portals, polkit framework and baseline fonts. Dependencies are resolved by Pacman. A graphical polkit authentication agent is a later desktop integration requirement. Package availability and local compositor compatibility remain unverified. Review transaction and create a fresh coordinated recovery checkpoint before installation. Do not publish raw session or hardware identifiers.
+
+## Preflight acceptance and installation
+
+Logind active, seat devices enumerated, all six proposed packages available from the official extra repository, memory and storage sufficient. No local active graphical session was demonstrated. Create a new paired checkpoint before installation, using the archive procedure in [Snapshot Recovery](snapshot-recovery.md) with a dynamically assigned snapshot number instead of the original baseline number. Keep package and boot changes quiescent.
+
+```bash
+sudo bash <<'EOF'
+set -euo pipefail
+umask 077
+mountpoint -q /.snapshots
+mountpoint -q /boot
+test "$(findmnt -n -o FSROOT /.snapshots)" = "/@snapshots"
+test ! -e /var/lib/pacman/db.lck
+grub-script-check /boot/grub/grub.cfg
+SNAP_ID="$(snapper -c root create --type single --description "OXY7 - Pre Hyprland Desktop" --userdata "important=yes" --print-number)"
+SNAP="/.snapshots/$SNAP_ID/snapshot"
+BASE="/.snapshots/recovery"
+DEST="$BASE/baseline-$SNAP_ID"
+test ! -e "$DEST"
+btrfs property get -ts "$SNAP" ro | grep -Fxq 'ro=true'
+install -d -m 700 "$BASE"
+STAGE="$(mktemp -d "$BASE/.baseline-$SNAP_ID.XXXXXX")"
+tar --one-file-system -czf "$STAGE/boot.tar.gz" -C /boot .
+pacman -Q > "$STAGE/packages.txt"
+ls -1 /usr/lib/modules > "$STAGE/kernel-modules.txt"
+printf 'snapshot_id=%s\ncreated_at=%s\nrunning_kernel=%s\n' "$SNAP_ID" "$(date -Iseconds)" "$(uname -r)" > "$STAGE/checkpoint.txt"
+tar -dzf "$STAGE/boot.tar.gz" -C /boot
+test ! -e /var/lib/pacman/db.lck
+diff -qr "$SNAP/var/lib/pacman/local" /var/lib/pacman/local
+diff -qr "$SNAP/usr/lib/modules" /usr/lib/modules
+(cd "$STAGE"; sha256sum boot.tar.gz packages.txt kernel-modules.txt checkpoint.txt > SHA256SUMS; sha256sum -c SHA256SUMS)
+mv -T "$STAGE" "$DEST"
+echo "SNAPSHOT_ID=$SNAP_ID"
+echo PRE_DESKTOP_CHECKPOINT=PASS
+EOF
+```
+
+Only after checkpoint success, review and execute the full upgrade transaction. Stop for unexpected removals or replacements.
+
+```bash
+sudo pacman -Syu --needed hyprland kitty xdg-desktop-portal-hyprland xdg-desktop-portal-gtk polkit ttf-dejavu
+pacman -Q hyprland aquamarine kitty xdg-desktop-portal-hyprland xdg-desktop-portal-gtk polkit ttf-dejavu
+Hyprland --version
+systemctl --failed
+sudo snapper -c root list
+free -h
+```
+
+Installation, local compositor launch and post-install memory qualification remain pending. Do not launch the compositor through SSH. No display manager or DRM permission changes. The local paired checkpoint is not an external backup or verified boot restoration.
