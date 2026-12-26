@@ -18,3 +18,5 @@ tooltip label { color: #e5e7eb; font-family: Inter, sans-serif; padding: 4px; }
 #clock.date { color: #e5e7eb; font-weight: 500; }
 
 #custom-quick-preview { transition: none; }
+
+#custom-quick-preview, #custom-quick-preview:hover, #custom-quick-preview.active, #custom-quick-preview.active:hover { transition: none; }

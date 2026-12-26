@@ -96,10 +96,10 @@
   "custom/quick-preview": {
     "format": "{}",
     "return-type": "json",
-    "interval": 1,
     "exec": "bash \"$HOME/violet-linux-desktop/scripts/quick-settings-state.sh\"",
     "on-click": "busctl --user call org.oxy7.QuickSettingsPreview /org/oxy7/QuickSettingsPreview org.freedesktop.Application Activate \"a{sv}\" 0",
-    "exec-on-event": true,
-    "tooltip": false
+    "exec-on-event": false,
+    "tooltip": false,
+    "signal": 12
   }
 }

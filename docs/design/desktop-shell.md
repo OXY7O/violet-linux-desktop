@@ -53,3 +53,7 @@ Operator reports perceptible hover/click/open delay. Disable CSS transition on Q
 ## Resident preview
 
 Operator reports delay persists after CSS-only change. Prewarm a temporary session-bound GTK application, retain the window and toggle visibility through D-Bus without spawning Python on click. Visibility marker replaces bus ownership for active styling; Waybar still polls once per second. Stop transient service and remove marker on preview restoration. Existing polling and synchronous refresh remain limitations; animation and lock lifecycle not yet implemented. Runtime acceptance pending.
+
+## Visibility-driven indicator refresh
+
+Operator reports panel appears on click but indicator background lags. Replace one-second custom module polling with Waybar signal 12, emitted after visibility marker update. Disable redundant click-triggered refresh and explicitly disable transitions for all indicator states. Signal delivery and actual pointer hover latency remain unverified; no changes to panel layout or controls. Preview only.

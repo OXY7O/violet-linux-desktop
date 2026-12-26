@@ -187,6 +187,10 @@ class Panel(Gtk.Application):
             state.touch(mode=0o600)
         else:
             state.unlink(missing_ok=True)
+        try:
+            subprocess.Popen(["systemctl", "--user", "kill", "--kill-whom=main", "--signal=RTMIN+12", "waybar.service"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
 
 app=Panel()
 app.run([__import__("sys").argv[0]])
