@@ -194,7 +194,7 @@ class Panel(Gtk.Application):
                 section("Changing Wi-Fi may interrupt SSH or remote desktop.")
                 action("Confirm", lambda *_: run_operation(args))
                 action("Cancel", lambda *_: wifi_details())
-            def authenticate(ap, name, key_mgmt):
+            def authenticate(ap, name, key_mgmt, error_message=""):
                 nonlocal detail_generation
                 detail_generation += 1
                 generation = detail_generation
@@ -222,7 +222,8 @@ class Panel(Gtk.Application):
                 detail_body.append(warning)
                 status = Gtk.Label(xalign=0, wrap=True, max_width_chars=30)
                 status.add_css_class("muted")
-                status.set_visible(False)
+                status.set_text(error_message)
+                status.set_visible(bool(error_message))
                 detail_body.append(status)
                 def clear_secret(*_):
                     entry.set_text("")
@@ -258,19 +259,39 @@ class Panel(Gtk.Application):
                     wifi()
                     clear_details()
                     section("Connecting…")
-                    def finish(ok):
+                    profile_uuid = general.get_property("uuid")
+                    auto_connect = auto.get_active()
+                    # Do not allow an unverified profile to reconnect automatically.
+                    general.set_property("autoconnect", False)
+                    def finish(ok, message):
                         nonlocal wifi_operation
                         wifi_operation = False
                         busy.discard("Wi-Fi")
                         wifi()
                         if generation == detail_generation and stack.get_visible_child_name() == "details":
-                            wifi_details(message="Connected" if ok else "Connection failed. Check password or network availability.")
+                            if ok:
+                                wifi_details(message=message)
+                            else:
+                                authenticate(ap, name, key_mgmt, message)
+                        return False
+                    def failed(message):
+                        profile = nm.get_connection_by_uuid(profile_uuid)
+                        if profile is None:
+                            return finish(False, message)
+                        def deleted(obj, result, *_):
+                            try:
+                                obj.delete_finish(result)
+                            except GLib.Error:
+                                finish(False, message + " Profile cleanup failed.")
+                                return
+                            finish(False, message)
+                        profile.delete_async(None, deleted, None)
                         return False
                     def activated(client, result, *_):
                         try:
                             active = client.add_and_activate_connection_finish(result)
                         except GLib.Error:
-                            finish(False)
+                            failed("Connection failed. Check password or network availability.")
                             return
                         attempts = 0
                         def check():
@@ -278,15 +299,37 @@ class Panel(Gtk.Application):
                             attempts += 1
                             state = active.get_state()
                             if state == NM.ActiveConnectionState.ACTIVATED:
-                                return finish(True)
-                            if state == NM.ActiveConnectionState.DEACTIVATED or attempts >= 45:
-                                return finish(False)
+                                profile = active.get_connection()
+                                if auto_connect and profile:
+                                    profile.get_setting_connection().set_property("autoconnect", True)
+                                    def saved(obj, result, *_):
+                                        try:
+                                            obj.commit_changes_finish(result)
+                                        except GLib.Error:
+                                            finish(True, "Connected. Auto-connect could not be saved.")
+                                            return
+                                        finish(True, "Connected")
+                                    profile.commit_changes_async(True, None, saved, None)
+                                    return False
+                                return finish(True, "Connected")
+                            if state == NM.ActiveConnectionState.DEACTIVATED:
+                                return failed("Connection failed. Check password or network availability.")
+                            if attempts >= 45:
+                                def stopped(obj, result, *_):
+                                    try:
+                                        obj.deactivate_connection_finish(result)
+                                    except GLib.Error:
+                                        finish(False, "Timeout. Could not stop connection; check network status.")
+                                        return
+                                    failed("Connection timed out. Try again.")
+                                client.deactivate_connection_async(active, None, stopped, None)
+                                return False
                             return True
                         GLib.timeout_add_seconds(1, check)
                     try:
                         nm.add_and_activate_connection_async(connection, device, ap.get_path(), None, activated, None)
                     except (GLib.Error, TypeError):
-                        finish(False)
+                        failed("Could not start connection.")
                 entry.connect("activate", submit)
                 actions = Gtk.Box(spacing=8, halign=Gtk.Align.END)
                 cancel = Gtk.Button(label="Cancel")
