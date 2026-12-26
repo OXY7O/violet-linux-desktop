@@ -67,12 +67,12 @@ class Panel(Gtk.Application):
         detail_close = Gtk.Button.new_from_icon_name("window-close-symbolic")
         detail_close.add_css_class("panel-close")
         detail_close.connect("clicked", lambda *_: win.hide())
-        refresh = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
-        refresh.add_css_class("panel-close")
-        refresh.set_tooltip_text("Refresh networks")
-        refresh.set_visible(False)
-        refresh.connect("clicked", lambda *_: wifi_details(True))
-        detail_header.append(refresh)
+        wifi_refresh_button = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
+        wifi_refresh_button.add_css_class("panel-close")
+        wifi_refresh_button.set_tooltip_text("Refresh networks")
+        wifi_refresh_button.set_visible(False)
+        wifi_refresh_button.connect("clicked", lambda *_: wifi_details(True))
+        detail_header.append(wifi_refresh_button)
         detail_header.append(detail_close)
         detail.append(detail_header)
         scroll = Gtk.ScrolledWindow()
@@ -114,8 +114,8 @@ class Panel(Gtk.Application):
             detail_generation += 1
             generation = detail_generation
             detail_title.set_text("Wi-Fi")
-            refresh.set_visible(True)
-            refresh.set_sensitive(False)
+            wifi_refresh_button.set_visible(True)
+            wifi_refresh_button.set_sensitive(False)
             stack.set_visible_child_name("details")
             clear_details()
             if message:
@@ -139,7 +139,7 @@ class Panel(Gtk.Application):
                 nonlocal wifi_operation
                 if wifi_operation or "Wi-Fi" in busy:
                     return
-                refresh.set_sensitive(False)
+                wifi_refresh_button.set_sensitive(False)
                 wifi_operation = True
                 busy.add("Wi-Fi")
                 wifi()
@@ -162,7 +162,7 @@ class Panel(Gtk.Application):
                     GLib.idle_add(finish, ok)
                 threading.Thread(target=worker, daemon=True).start()
             def confirm(title, args):
-                refresh.set_sensitive(False)
+                wifi_refresh_button.set_sensitive(False)
                 clear_details()
                 section(title)
                 section("Changing Wi-Fi may interrupt SSH or remote desktop.")
@@ -176,7 +176,7 @@ class Panel(Gtk.Application):
                     section(message)
                 if error:
                     section("Scan failed. Showing cached networks.")
-                refresh.set_sensitive(True)
+                wifi_refresh_button.set_sensitive(True)
                 scroll.get_vadjustment().set_value(0)
                 active = device.get_active_access_point()
                 active_path = active.get_path() if active else None
@@ -254,7 +254,7 @@ class Panel(Gtk.Application):
             else:
                 show()
         def open_details(_, name):
-            refresh.set_visible(False)
+            wifi_refresh_button.set_visible(False)
             if name == "Wi-Fi":
                 wifi_details(True)
                 return
