@@ -67,6 +67,12 @@ class Panel(Gtk.Application):
         detail_close = Gtk.Button.new_from_icon_name("window-close-symbolic")
         detail_close.add_css_class("panel-close")
         detail_close.connect("clicked", lambda *_: win.hide())
+        refresh = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
+        refresh.add_css_class("panel-close")
+        refresh.set_tooltip_text("Refresh networks")
+        refresh.set_visible(False)
+        refresh.connect("clicked", lambda *_: wifi_details(True))
+        detail_header.append(refresh)
         detail_header.append(detail_close)
         detail.append(detail_header)
         scroll = Gtk.ScrolledWindow()
@@ -82,7 +88,7 @@ class Panel(Gtk.Application):
             while detail_body.get_first_child():
                 detail_body.remove(detail_body.get_first_child())
         def section(text):
-            label = Gtk.Label(label=text, xalign=0)
+            label = Gtk.Label(label=text, xalign=0, wrap=True, max_width_chars=32)
             label.add_css_class("muted")
             detail_body.append(label)
         def card(title, subtitle, icon, active=False):
@@ -108,6 +114,8 @@ class Panel(Gtk.Application):
             detail_generation += 1
             generation = detail_generation
             detail_title.set_text("Wi-Fi")
+            refresh.set_visible(True)
+            refresh.set_sensitive(False)
             stack.set_visible_child_name("details")
             clear_details()
             if message:
@@ -131,6 +139,7 @@ class Panel(Gtk.Application):
                 nonlocal wifi_operation
                 if wifi_operation or "Wi-Fi" in busy:
                     return
+                refresh.set_sensitive(False)
                 wifi_operation = True
                 busy.add("Wi-Fi")
                 wifi()
@@ -153,6 +162,7 @@ class Panel(Gtk.Application):
                     GLib.idle_add(finish, ok)
                 threading.Thread(target=worker, daemon=True).start()
             def confirm(title, args):
+                refresh.set_sensitive(False)
                 clear_details()
                 section(title)
                 section("Changing Wi-Fi may interrupt SSH or remote desktop.")
@@ -166,7 +176,8 @@ class Panel(Gtk.Application):
                     section(message)
                 if error:
                     section("Scan failed. Showing cached networks.")
-                action("Refresh networks", lambda *_: wifi_details(True))
+                refresh.set_sensitive(True)
+                scroll.get_vadjustment().set_value(0)
                 active = device.get_active_access_point()
                 active_path = active.get_path() if active else None
                 def ssid(ap):
@@ -174,13 +185,44 @@ class Panel(Gtk.Application):
                     return bytes(value.get_data()).decode("utf-8", "replace") if value else ""
                 def security(ap):
                     return "Secured" if int(ap.get_flags()) & 1 or int(ap.get_wpa_flags()) or int(ap.get_rsn_flags()) else "Open"
+                def network_row(parent, title, subtitle, strength, secured, active=False, callback=None):
+                    row = Gtk.Box(spacing=8)
+                    row.add_css_class("network-row")
+                    if active:
+                        row.add_css_class("active")
+                    level = "excellent" if strength >= 80 else "good" if strength >= 55 else "ok" if strength >= 30 else "weak"
+                    image = Gtk.Image.new_from_icon_name("network-wireless-signal-" + level + "-symbolic")
+                    image.set_pixel_size(18)
+                    row.append(image)
+                    labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
+                    label = Gtk.Label(label=title, xalign=0, max_width_chars=18)
+                    label.set_ellipsize(3)
+                    label.set_tooltip_text(title)
+                    labels.append(label)
+                    sub = Gtk.Label(label=subtitle, xalign=0, wrap=True, max_width_chars=22)
+                    sub.add_css_class("muted")
+                    labels.append(sub)
+                    row.append(labels)
+                    if secured and not active:
+                        lock = Gtk.Image.new_from_icon_name("changes-prevent-symbolic")
+                        lock.set_pixel_size(12)
+                        row.append(lock)
+                    if callback:
+                        button = Gtk.Button(label="Disconnect" if active else "Connect")
+                        button.add_css_class("network-action")
+                        button.set_valign(Gtk.Align.CENTER)
+                        button.connect("clicked", callback)
+                        row.append(button)
+                    parent.append(row)
                 section("Connected network")
                 if active:
-                    card(ssid(active) or "Hidden network", f"Connected · {active.get_strength()}% · {security(active)}", "network-wireless-symbolic", True)
-                    action("Disconnect", lambda *_: confirm("Disconnect Wi-Fi?", ["nmcli", "--wait", "25", "device", "disconnect", device.get_iface()]))
+                    network_row(detail_body, ssid(active) or "Hidden network", f"Connected · {active.get_strength()}%", active.get_strength(), security(active) != "Open", True, lambda *_: confirm("Disconnect Wi-Fi?", ["nmcli", "--wait", "25", "device", "disconnect", device.get_iface()]))
                 else:
                     section("Not connected")
                 section("Available networks")
+                networks = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                networks.add_css_class("network-list")
+                detail_body.append(networks)
                 seen = {ssid(active)} if active else set()
                 profiles = device.get_available_connections()
                 for ap in sorted(device.get_access_points(), key=lambda ap: ap.get_strength(), reverse=True):
@@ -189,15 +231,15 @@ class Panel(Gtk.Application):
                         continue
                     seen.add(name)
                     saved = next((p for p in profiles if p.get_setting_wireless() and p.get_setting_wireless().get_ssid() and bytes(p.get_setting_wireless().get_ssid().get_data()) == bytes(ap.get_ssid().get_data()) and ap.connection_valid(p)), None)
-                    card(name, f"{ap.get_strength()}% · {security(ap)}" + (" · Saved" if saved else ""), "network-wireless-symbolic")
+                    subtitle = f"{ap.get_strength()}% · {security(ap)}" + (" · Saved" if saved else "")
                     if saved:
                         args = ["nmcli", "--wait", "25", "connection", "up", "uuid", saved.get_uuid(), "ifname", device.get_iface(), "ap", ap.get_bssid()]
                     elif security(ap) == "Open":
                         args = ["nmcli", "--wait", "25", "device", "wifi", "connect", ap.get_bssid(), "ifname", device.get_iface()]
                     else:
-                        section("New secured network — password setup not yet supported")
+                        network_row(networks, name, subtitle, ap.get_strength(), True)
                         continue
-                    action("Connect", lambda _, n=name, a=args: confirm("Connect to " + n + "?", a))
+                    network_row(networks, name, subtitle, ap.get_strength(), security(ap) != "Open", callback=lambda _, n=name, a=args: confirm("Connect to " + n + "?", a))
                 if len(seen) == (1 if active else 0):
                     section("No other networks found")
             if rescan:
@@ -212,6 +254,7 @@ class Panel(Gtk.Application):
             else:
                 show()
         def open_details(_, name):
+            refresh.set_visible(False)
             if name == "Wi-Fi":
                 wifi_details(True)
                 return
