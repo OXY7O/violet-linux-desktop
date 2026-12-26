@@ -1,0 +1,28 @@
+from gi.repository import Gtk
+from .navigation import PAGES, build_navigation
+from .pages import build_page
+
+class SettingsWindow(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Violet System Settings")
+        self.set_default_size(850, 620)
+        self.add_css_class("violet-settings")
+        header = Gtk.HeaderBar()
+        self.set_titlebar(header)
+        root = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        self.set_child(root)
+        sidebar, self.navigation = build_navigation()
+        root.append(sidebar)
+        self.stack = Gtk.Stack()
+        self.stack.set_hexpand(True)
+        self.stack.set_vexpand(True)
+        root.append(self.stack)
+        self.navigation.connect("row-selected", self.select_page)
+        self.navigation.select_row(self.navigation.get_row_at_index(0))
+
+    def select_page(self, _list, row):
+        if row is not None:
+            name, _, description = PAGES[row.get_index()]
+            if self.stack.get_child_by_name(name) is None:
+                self.stack.add_named(build_page(name, description), name)
+            self.stack.set_visible_child_name(name)
