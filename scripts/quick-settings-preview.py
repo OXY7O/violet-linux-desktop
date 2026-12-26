@@ -944,6 +944,82 @@ class Panel(Gtk.Application):
                 result = command("hyprctl", "hyprsunset", "temperature", str(target))
                 GLib.idle_add(finish, result == "ok" and read_temperature() == target)
             threading.Thread(target=worker, daemon=True).start()
+        def schedule_controls():
+            import json
+            import os
+            import re
+            import tempfile
+            config_path = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "violet" / "night-light.json"
+            section("Schedule")
+            try:
+                config = json.loads(config_path.read_text()) if config_path.exists() else {"mode": "manual"}
+                if not isinstance(config, dict):
+                    raise ValueError("Invalid configuration")
+            except (OSError, ValueError):
+                section("Schedule Configuration Unavailable")
+                return
+            mode = Gtk.DropDown.new_from_strings(["Manual", "Custom Schedule"])
+            mode.set_selected(1 if config.get("mode") == "custom" else 0)
+            detail_body.append(mode)
+            times = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            entries = {}
+            for key, title, default in (("start", "Turn On", "18:00"), ("end", "Turn Off", "06:00")):
+                row = Gtk.Box(spacing=8)
+                row.append(Gtk.Label(label=title, xalign=0, hexpand=True))
+                entry = Gtk.Entry()
+                entry.set_width_chars(5)
+                entry.set_max_length(5)
+                entry.set_text(str(config.get(key, default)))
+                entry.set_placeholder_text("HH:MM")
+                entries[key] = entry
+                row.append(entry)
+                times.append(row)
+            detail_body.append(times)
+            times.set_visible(mode.get_selected() == 1)
+            mode.connect("notify::selected", lambda *_: times.set_visible(mode.get_selected() == 1))
+            status = Gtk.Label(label="", xalign=0, wrap=True)
+            status.add_css_class("muted")
+            status.set_visible(False)
+            detail_body.append(status)
+            save = Gtk.Button(label="Save Schedule")
+            save.add_css_class("network-action")
+            save.set_halign(Gtk.Align.END)
+            detail_body.append(save)
+            def submit(*_):
+                custom = mode.get_selected() == 1
+                start, end = (entries[k].get_text() for k in ("start", "end"))
+                if custom and (not all(re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", t) for t in (start, end)) or start == end):
+                    status.set_text("Enter Different Valid Times (HH:MM)")
+                    status.set_visible(True)
+                    return
+                data = {"mode": "custom" if custom else "manual", "start": start, "end": end,
+                        "temperature": display_preferred}
+                try:
+                    config_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    with tempfile.NamedTemporaryFile(mode="w", dir=config_path.parent, delete=False) as file:
+                        json.dump(data, file)
+                        temporary = file.name
+                    os.replace(temporary, config_path)
+                except OSError:
+                    status.set_text("Schedule Save Failed")
+                    status.set_visible(True)
+                    return
+                save.set_sensitive(False)
+                def finish(ok):
+                    if save.get_parent() is not None:
+                        save.set_sensitive(True)
+                        status.set_text("Schedule Saved" if ok else "Saved · Scheduler Unavailable")
+                        status.set_visible(True)
+                    return False
+                def worker():
+                    try:
+                        subprocess.run(["systemctl", "--user", "start", "violet-night-light.service"], check=True, timeout=15, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        ok = True
+                    except (OSError, subprocess.SubprocessError):
+                        ok = False
+                    GLib.idle_add(finish, ok)
+                threading.Thread(target=worker, daemon=True).start()
+            save.connect("clicked", submit)
         def display_panel(generation, message):
             def render(temp):
                 if generation != detail_generation or not display_visible():
@@ -1009,6 +1085,7 @@ class Panel(Gtk.Application):
                             GLib.source_remove(display_pending)
                         display_pending = GLib.timeout_add(350, apply)
                     slider.connect("value-changed", changed)
+                schedule_controls()
                 return False
             threading.Thread(target=lambda: GLib.idle_add(render, read_temperature()), daemon=True).start()
         def open_details(_, name, scan=False, message="", quiet=False):
