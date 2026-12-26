@@ -1,0 +1,3 @@
+# OXY7 window management standard
+
+Use native Hyprland Lua configuration: general.gaps_in = 5, general.gaps_out = 10, general.float_gaps = 10. The operator confirmed the native maximize appearance after applying float_gaps through Lua IPC; legacy keyword IPC was unsupported. Generic Violet folders and initial floating geometry were visually accepted. Keep the Nautilus-specific 1000 x 620 centered rule, border size 1 and rounding 8. Deploy using `bash scripts/deploy-nautilus-window.sh`, verify `hyprctl -i 0 getoption general:float_gaps` after reload, and check restore and maximize behavior. Minimize, file operations and default association migration remain pending. Global float gaps may affect other floating applications; validate during subsequent desktop QA.
