@@ -118,3 +118,18 @@ cd "$HOME/violet-linux-desktop"
 ```
 
 Log in physically at a local TTY as the ordinary user. Check `loginctl show-session "$XDG_SESSION_ID" -p Active -p Remote -p Seat` (expected yes, no, seat0). Run `start-hyprland`. Open Kitty with Super+Enter, test input and workspace switching, and run `hyprctl monitors`, `hyprctl configerrors`, `eglinfo -B` and `free -h` in the graphical terminal. Exit with Super+Shift+E. If launch fails, return to a local TTY using Ctrl+Alt+F2 and inspect sanitized crash evidence; do not force software rendering or change device permissions. Keep SSH available. No display manager or automatic startup yet.
+
+## Configuration deployment acceptance and remote administration
+
+The foundation revision was checked out at the expected commit, Lua syntax and native offline configuration validation passed, and both user configuration files were deployed. Local seat status was reported active and non-remote. Live compositor and IPC acceptance remain pending.
+
+Start `start-hyprland` from the local ordinary-user TTY and test Super+Enter. From SSH inspect:
+
+```bash
+hyprctl instances
+pgrep -a -x Hyprland
+pacman -Si wayvnc wayland-utils | grep -E '^(Repository|Name|Version)[[:space:]]*:'
+free -h
+```
+
+Evaluate WayVNC only after checking live compositor protocol support for screen capture and virtual input. Proposed transport is loopback-only VNC through authenticated SSH forwarding, not a LAN-exposed listener. No remote desktop service is installed or enabled by this step. Compatibility remains unverified. Do not publish raw session identifiers or private network details.
