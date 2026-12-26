@@ -75,33 +75,96 @@ class Panel(Gtk.Application):
         scroll.set_max_content_height(280)
         scroll.set_propagate_natural_height(True)
         detail.append(scroll)
-        detail_body = Gtk.Label(xalign=0, yalign=0, wrap=True, selectable=True)
-        detail_body.add_css_class("tile")
+        detail_body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         scroll.set_child(detail_body)
         detail_generation = 0
+        def clear_details():
+            while detail_body.get_first_child():
+                detail_body.remove(detail_body.get_first_child())
+        def section(text):
+            label = Gtk.Label(label=text, xalign=0)
+            label.add_css_class("muted")
+            detail_body.append(label)
+        def card(title, subtitle, icon, active=False):
+            row = Gtk.Box(spacing=10)
+            row.add_css_class("tile")
+            if active:
+                row.add_css_class("active")
+            image = Gtk.Image.new_from_icon_name(icon)
+            image.set_pixel_size(18)
+            row.append(image)
+            content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            content.set_hexpand(True)
+            label = Gtk.Label(label=title, xalign=0, wrap=True)
+            content.append(label)
+            label = Gtk.Label(label=subtitle, xalign=0, wrap=True)
+            label.add_css_class("muted")
+            content.append(label)
+            row.append(content)
+            detail_body.append(row)
         def open_details(_, name):
             nonlocal detail_generation
             detail_generation += 1
             generation = detail_generation
             detail_title.set_text(name)
-            detail_body.set_text("Checking…")
+            clear_details()
+            section("Checking…")
             stack.set_visible_child_name("details")
-            def finish(output):
-                if generation == detail_generation:
-                    detail_body.set_text(output or "No information available")
+            def finish(groups):
+                if generation != detail_generation or stack.get_visible_child_name() != "details":
+                    return False
+                clear_details()
+                for heading, rows in groups:
+                    section(heading)
+                    for row in rows:
+                        card(*row)
                 return False
             def worker():
+                groups = []
                 if name == "Wi-Fi":
-                    output = command("nmcli", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "no")
+                    output = command("nmcli", "-t", "--escape", "yes", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "no")
+                    connected, available = [], []
+                    for line in output.splitlines():
+                        fields, field, escaped = [], "", False
+                        for char in line:
+                            if escaped:
+                                field += char
+                                escaped = False
+                            elif char == "\\":
+                                escaped = True
+                            elif char == ":":
+                                fields.append(field)
+                                field = ""
+                            else:
+                                field += char
+                        fields.append(field)
+                        if len(fields) != 4:
+                            continue
+                        active, ssid, signal, security = fields
+                        row = (ssid or "Hidden network", f"{signal}% · {security or 'Open'}", "network-wireless-symbolic", active == "*")
+                        (connected if active == "*" else available).append(row)
+                    groups = [("Connected network", connected or [("Not connected", "No active Wi-Fi network", "network-wireless-symbolic")]), ("Available networks", available or [("No other networks", "Cached scan results only", "network-wireless-symbolic")])]
                 elif name == "Bluetooth":
                     adapter = command("bluetoothctl", "show")
+                    powered = "Powered: yes" in adapter
                     devices = command("bluetoothctl", "devices", "Paired")
-                    output = "\n".join(line.strip() for line in adapter.splitlines() if line.strip().startswith(("Name:", "Powered:", "Discoverable:")))
-                    output += "\n\nPaired devices\n" + (devices or "No paired devices reported")
+                    rows = []
+                    for line in devices.splitlines():
+                        parts = line.split(maxsplit=2)
+                        if len(parts) == 3 and parts[0] == "Device":
+                            rows.append((parts[2], "Paired", "bluetooth-symbolic"))
+                    groups = [("Adapter", [("Bluetooth", "Enabled" if powered else "Disabled" if "Powered: no" in adapter else "Unavailable", "bluetooth-symbolic", powered)]), ("Paired devices", rows or [("No paired devices reported", "Discovery is not active", "bluetooth-symbolic")])]
                 else:
-                    output = command("nmcli", "-f", "GENERAL.DEVICE,GENERAL.TYPE,GENERAL.STATE,IP4.ADDRESS,IP6.ADDRESS", "device", "show")
-                    output = "\n\n".join(block for block in output.split("\n\n") if "ethernet" in block.lower())
-                GLib.idle_add(finish, output)
+                    output = command("nmcli", "-t", "-f", "DEVICE,TYPE,STATE", "device", "status")
+                    rows = []
+                    for line in output.splitlines():
+                        fields = line.split(":", 2)
+                        if len(fields) == 3 and fields[1] == "ethernet":
+                            device, _, state = fields
+                            addresses = command("nmcli", "-g", "IP4.ADDRESS,IP6.ADDRESS", "device", "show", device)
+                            rows.append((device, state.capitalize() + (" · " + addresses.replace("\n", " · ") if addresses else ""), "network-wired-symbolic", state == "connected"))
+                    groups = [("Ethernet interfaces", rows or [("No interface reported", "Connection information unavailable", "network-wired-symbolic")])]
+                GLib.idle_add(finish, groups)
             threading.Thread(target=worker, daemon=True).start()
         win.connect("notify::visible", lambda window, *_: stack.set_visible_child_name("overview") if not window.get_visible() else None)
         header = Gtk.Box(spacing=8)
@@ -139,11 +202,15 @@ class Panel(Gtk.Application):
             status.add_css_class("muted")
             body.append(status)
             if name != "Battery":
-                tile_row = Gtk.Box(spacing=2)
+                tile_row = Gtk.Box(spacing=0)
+                tile_row.add_css_class("split-tile")
+                tile.add_css_class("split-main")
                 tile.set_hexpand(True)
                 tile_row.append(tile)
                 more = Gtk.Button.new_from_icon_name("go-next-symbolic")
-                more.set_valign(Gtk.Align.CENTER)
+                more.add_css_class("split-more")
+                more.set_valign(Gtk.Align.FILL)
+                more.set_size_request(28, -1)
                 more.set_tooltip_text(f"{name} details")
                 more.update_property([Gtk.AccessibleProperty.LABEL], [f"{name} details"])
                 more.connect("clicked", open_details, name)
