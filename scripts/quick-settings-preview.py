@@ -801,6 +801,7 @@ class Panel(Gtk.Application):
                 actions.append(button)
             detail_body.append(actions)
         power_busy = False
+        power_reads = 0
         def power_visible():
             return win.get_visible() and stack.get_visible_child_name() == "details" and detail_title.get_text() == "Battery"
         def set_power_profile(profile):
@@ -834,7 +835,7 @@ class Panel(Gtk.Application):
                 GLib.idle_add(finish, ok)
             threading.Thread(target=worker, daemon=True).start()
         def open_details(_, name, scan=False, message="", quiet=False):
-            nonlocal bt_cancel, ethernet_confirm, ethernet_snapshot
+            nonlocal bt_cancel, ethernet_confirm, ethernet_snapshot, power_reads
             ethernet_confirm = False
             bt_cancel.set()
             bt_cancel = threading.Event()
@@ -857,7 +858,12 @@ class Panel(Gtk.Application):
                 clear_details()
                 section("Bluetooth operation in progress…")
                 return
+            if name == "Battery":
+                power_reads += 1
             def finish(groups):
+                nonlocal power_reads
+                if name == "Battery":
+                    power_reads -= 1
                 if generation != detail_generation or stack.get_visible_child_name() != "details":
                     return False
                 position = scroll.get_vadjustment().get_value() if quiet else 0
@@ -1332,12 +1338,7 @@ class Panel(Gtk.Application):
                 (tile.add_css_class if active else tile.remove_css_class)("active")
                 parent = tile.get_parent()
                 (parent.add_css_class if active else parent.remove_css_class)("active")
-            batteries=list(Path("/sys/class/power_supply").glob("BAT*/capacity"))
-            try:
-                battery=str(batteries[0].read_text().strip())+"%" if batteries else "Unavailable"
-            except OSError:
-                battery="Unavailable"
-            labels["Battery"][1].set_text(battery)
+            refresh_battery_overview()
             refresh_audio()
             try:
                 v=int(command("brightnessctl","-d","intel_backlight","get"))/int(command("brightnessctl","-d","intel_backlight","max"))
@@ -1346,6 +1347,59 @@ class Panel(Gtk.Application):
                 bars["Brightness"][1].set_text("—")
                 bars["Brightness"][0].set_sensitive(False)
             return True
+        battery_overview_busy = False
+        def refresh_battery_overview():
+            nonlocal battery_overview_busy
+            if battery_overview_busy:
+                return
+            battery_overview_busy = True
+            def finish(value):
+                nonlocal battery_overview_busy
+                battery_overview_busy = False
+                labels["Battery"][1].set_text(value)
+                return False
+            def worker():
+                value = "Unavailable"
+                try:
+                    bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+                    props = bus.call_sync("org.freedesktop.UPower", "/org/freedesktop/UPower/devices/DisplayDevice",
+                                          "org.freedesktop.DBus.Properties", "GetAll",
+                                          GLib.Variant("(s)", ("org.freedesktop.UPower.Device",)),
+                                          None, Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
+                    percentage = props.get("Percentage")
+                    if props.get("IsPresent") and isinstance(percentage, (int, float)) and 0 <= percentage <= 100:
+                        value = f"{percentage:.0f}%"
+                except (GLib.Error, OSError):
+                    pass
+                GLib.idle_add(finish, value)
+            threading.Thread(target=worker, daemon=True).start()
+        power_event_source = 0
+        power_subscriptions = []
+        def power_event(*_):
+            nonlocal power_event_source
+            if power_event_source:
+                return
+            def apply():
+                nonlocal power_event_source
+                if power_visible() and (power_busy or power_reads):
+                    return True
+                power_event_source = 0
+                refresh_battery_overview()
+                if power_visible():
+                    open_details(None, "Battery", quiet=True)
+                return False
+            power_event_source = GLib.timeout_add(350, apply)
+        try:
+            power_bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+            for sender, interface, member in (
+                ("org.freedesktop.UPower", "org.freedesktop.DBus.Properties", "PropertiesChanged"),
+                ("org.freedesktop.UPower", "org.freedesktop.UPower", "DeviceAdded"),
+                ("org.freedesktop.UPower", "org.freedesktop.UPower", "DeviceRemoved"),
+                ("org.freedesktop.UPower.PowerProfiles", "org.freedesktop.DBus.Properties", "PropertiesChanged")):
+                power_subscriptions.append(power_bus.signal_subscribe(
+                    sender, interface, member, None, None, Gio.DBusSignalFlags.NONE, power_event))
+        except GLib.Error:
+            pass
         bt_event_source = 0
         bt_subscriptions = []
         def bt_event(connection, sender, object_path, interface, member, parameters):
@@ -1415,6 +1469,10 @@ class Panel(Gtk.Application):
         timer=GLib.timeout_add_seconds(3,refresh)
         def cleanup(*_):
             GLib.source_remove(timer)
+            if power_event_source:
+                GLib.source_remove(power_event_source)
+            for subscription in power_subscriptions:
+                power_bus.signal_unsubscribe(subscription)
             if bt_event_source:
                 GLib.source_remove(bt_event_source)
             for subscription in bt_subscriptions:
