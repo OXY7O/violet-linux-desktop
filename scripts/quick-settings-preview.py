@@ -73,7 +73,7 @@ class Panel(Gtk.Application):
         back.update_property([Gtk.AccessibleProperty.LABEL], ["Back"])
         back.add_css_class("panel-close")
         back.set_tooltip_text("Back")
-        back.connect("clicked", lambda *_: wifi_details() if detail_title.get_text() == "Saved networks" else leave_details())
+        back.connect("clicked", lambda *_: leave_details())
         detail_header.append(back)
         detail_title = Gtk.Label(xalign=0, hexpand=True)
         detail_title.add_css_class("heading")
@@ -365,6 +365,8 @@ class Panel(Gtk.Application):
                 actions.append(connect)
                 detail_body.append(actions)
                 entry.grab_focus()
+            # Retained prototype for future System Settings integration.
+            # Intentionally not exposed through Quick Settings navigation.
             def saved_networks(message=""):
                 nonlocal detail_generation
                 detail_generation += 1
@@ -459,16 +461,7 @@ class Panel(Gtk.Application):
                     network_row(detail_body, ssid(active) or "Hidden network", f"Connected · {active.get_strength()}%", active.get_strength(), security(active) != "Open", True, lambda *_: confirm("Disconnect Wi-Fi?", ["nmcli", "--wait", "25", "device", "disconnect", device.get_iface()]))
                 else:
                     section("Not connected")
-                heading_row = Gtk.Box(spacing=8)
-                heading = Gtk.Label(label="Available networks", xalign=0, hexpand=True)
-                heading.add_css_class("muted")
-                heading_row.append(heading)
-                saved_button = Gtk.Button(label="Saved")
-                saved_button.add_css_class("network-action")
-                saved_button.set_tooltip_text("Manage saved networks")
-                saved_button.connect("clicked", lambda *_: saved_networks())
-                heading_row.append(saved_button)
-                detail_body.append(heading_row)
+                section("Available networks")
                 networks = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
                 networks.add_css_class("network-list")
                 detail_body.append(networks)
