@@ -1731,6 +1731,10 @@ class Panel(Gtk.Application):
                     footer.set_text(name + " Failed")
                 return
             dialog = Gtk.Window(transient_for=win, modal=True, decorated=False, resizable=False)
+            Layer.init_for_window(dialog)
+            Layer.set_namespace(dialog, "violet-power-confirmation")
+            Layer.set_layer(dialog, Layer.Layer.OVERLAY)
+            Layer.set_keyboard_mode(dialog, Layer.KeyboardMode.EXCLUSIVE)
             dialog.add_css_class("violet")
             dialog.set_default_size(300, -1)
             content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
