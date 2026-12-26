@@ -878,6 +878,8 @@ class Panel(Gtk.Application):
             detail_title.set_text(name)
             if not quiet:
                 clear_details()
+                if name == "Audio":
+                    scroll.set_min_content_height(0)
                 section("Scanning for devices…" if scan else "Checking…")
             stack.set_visible_child_name("details")
             if name == "Bluetooth" and bt_operation:
@@ -894,6 +896,8 @@ class Panel(Gtk.Application):
                     return False
                 position = scroll.get_vadjustment().get_value() if quiet else 0
                 clear_details()
+                if name == "Audio":
+                    scroll.set_min_content_height(0)
                 bt_refresh.set_sensitive(name == "Bluetooth")
                 if message:
                     section(message)
@@ -1249,13 +1253,20 @@ class Panel(Gtk.Application):
             row.append(bar)
             label=Gtk.Label(label="—")
             label.set_width_chars(5)
+            label.set_xalign(1)
             row.append(label)
+            action_slot = Gtk.CenterBox()
+            action_slot.set_size_request(32, 32)
+            action_slot.set_hexpand(False)
+            action_slot.set_valign(Gtk.Align.CENTER)
             if name == "Volume":
                 more = Gtk.Button(child=navigation_chevron())
                 more.add_css_class("audio-toggle")
+                more.set_size_request(32, 32)
                 more.set_tooltip_text("Audio Devices")
                 more.connect("clicked", open_details, "Audio")
-                row.append(more)
+                action_slot.set_center_widget(more)
+            row.append(action_slot)
             box.append(row)
             bars[name]=(bar,label)
             handlers[name]=bar.connect("value-changed",changed,name)
