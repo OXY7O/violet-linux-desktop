@@ -1,7 +1,7 @@
 """Network settings inventory page."""
 import threading
 from gi.repository import Gtk, GLib
-from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active
+from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details
 
 def populate(content, header):
     refresh = Gtk.Button(label="Refresh")
@@ -36,6 +36,45 @@ def populate(content, header):
         content.append(card)
         sections[key] = body
     busy = False
+    def show_details(button, ssid, freq, signal, security):
+        button.set_sensitive(False)
+        def worker():
+            try:
+                groups = connection_details()
+            except Exception:
+                groups = [("Connection Details", [("Status", "Unavailable — Refresh and Retry")])]
+            def done():
+                button.set_sensitive(True)
+                if not button.get_mapped():
+                    return False
+                dialog = Gtk.Window(title="Connection Details", transient_for=content.get_root(), modal=True, default_width=540, default_height=480)
+                scroll = Gtk.ScrolledWindow()
+                panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+                for edge in ("top", "bottom", "start", "end"):
+                    getattr(panel, "set_margin_" + edge)(16)
+                scroll.set_child(panel)
+                dialog.set_child(scroll)
+                for title, entries in [("Connection", [("SSID", ssid), ("Frequency", freq), ("Signal", signal + "%" if signal.isdigit() else "Unknown"), ("Security", "Open" if security in ("", "--") else security)])] + groups:
+                    card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+                    card.add_css_class("section")
+                    heading = Gtk.Label(label=title, xalign=0)
+                    heading.add_css_class("section-title")
+                    card.append(heading)
+                    for name, value in entries:
+                        row = Gtk.Box(spacing=12)
+                        row.append(Gtk.Label(label=name, xalign=0, hexpand=True))
+                        label = Gtk.Label(label=value or "Unavailable", xalign=1, selectable=True, wrap=True)
+                        label.add_css_class("muted")
+                        row.append(label)
+                        card.append(row)
+                    panel.append(card)
+                close = Gtk.Button(label="Close")
+                close.connect("clicked", lambda *_: dialog.close())
+                panel.append(close)
+                dialog.present()
+                return False
+            GLib.idle_add(done)
+        threading.Thread(target=worker, daemon=True).start()
     def load(*_, rescan=False, desired=None):
         nonlocal busy
         if busy or not content.get_mapped():
@@ -83,9 +122,6 @@ def populate(content, header):
                 toggle.set_sensitive(radio_state in ("enabled", "disabled") and not airplane_active())
                 error.set_text(failure or ("Disable Airplane Mode to change Wi-Fi." if airplane_active() else ""))
                 error.set_visible(bool(error.get_text()))
-                if rescan and not failure and radio_state == "enabled":
-                    error.set_text("Scan Complete · " + str(len(wireless["aps"])) + " Access Point(s)")
-                    error.set_visible(True)
                 radio.remove_css_class("service-active")
                 radio.remove_css_class("muted")
                 radio.add_css_class("service-active" if radio_state == "enabled" else "muted")
@@ -99,6 +135,11 @@ def populate(content, header):
                     if not active_group:
                         scan = Gtk.Button(label="Scan", sensitive=radio_state == "enabled")
                         scan.connect("clicked", lambda *_: load(rescan=True))
+                        if rescan and not failure and radio_state == "enabled":
+                            count = len(aps)
+                            summary = Gtk.Label(label=f"{count} Access Point" + ("" if count == 1 else "s") + " Found")
+                            summary.add_css_class("muted")
+                            heading_row.append(summary)
                         heading_row.append(scan)
                     wifi_body.append(heading_row)
                     records = [ap for ap in aps if (ap[0] == "*") == active_group]
@@ -121,6 +162,12 @@ def populate(content, header):
                         status = Gtk.Label(label=("Connected · " if active_group else "") + (signal + "%" if signal.isdigit() else "Unknown"), xalign=1)
                         status.add_css_class("service-active" if active_group else "muted")
                         tile.append(status)
+                        if active_group:
+                            button = Gtk.Button()
+                            button.set_child(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+                            button.set_tooltip_text("Connection Details")
+                            button.connect("clicked", lambda widget, a=ssid, b=freq, c=signal, d=security: show_details(widget, a, b, c, d))
+                            tile.append(button)
                         wifi_body.append(tile)
                 for key, body in sections.items():
                     while body.get_first_child():
