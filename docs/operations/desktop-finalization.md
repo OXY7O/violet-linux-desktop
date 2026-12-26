@@ -1,0 +1,3 @@
+# Desktop experience finalization
+
+Operator reported native migration visual QA 5/5, autostart PASS, reboot persistence PASS, zero failed system and user units. Dedicated emoji font absent; primary fonts resolve correctly. Plan: install Noto Color Emoji after transaction review; verify actual glyph coverage and toolkit rendering. Discover supported Hyprland startup options before editing Lua. Manage WayVNC as a graphical-session-bound user service, loopback only, no lingering or pre-login access. Evaluate greetd with ReGreet and a dedicated greeter compositor; retain local TTY recovery, no automatic login. Verify package availability and dependencies before installation. Do not publish raw local output. Graceful logout remains pending.
