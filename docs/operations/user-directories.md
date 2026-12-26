@@ -1,0 +1,3 @@
+# Standard user directories
+
+Initialize English XDG user directory names and native GTK bookmarks for Desktop, Documents, Downloads, Music, Pictures, Videos and Projects. Templates and Public remain available in Home. Run `bash scripts/deploy-user-directories.sh` as the desktop user. Existing files and directories are not moved or deleted; existing bookmarks are preserved. Existing XDG mappings are backed up before being set to canonical English paths. Restart Nautilus and verify actual sidebar entries; native Nautilus determines ordering and may suppress duplicate built-in locations. No custom sidebar or package installation.
