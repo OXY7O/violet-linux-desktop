@@ -48,9 +48,21 @@ A private-key passphrase prompt is normal. Confirm login succeeds before changin
 
 - Configuration syntax: PASS (operator console).
 - Existing remote access: PASS.
-- Effective authentication policy: PENDING (filtered output empty).
+- Effective authentication policy: PASS (case-insensitive audit); public-key and password authentication enabled, keyboard-interactive disabled, root login prohibit-password.
 - Authorized keys: ABSENT at initial audit.
-- Key enrollment and independent login: PENDING.
+- Client Ed25519 key generation: PASS.
+- Independent login: FAIL on initial attempt; public-key enrollment was not shown before the attempt. Enrollment and retest remain pending.
 - Password and root login restrictions: NOT APPLIED.
 
 Keep key material and actual network identifiers outside the public repository.
+
+## Troubleshooting initial public-key rejection
+
+If key generation succeeds but login returns Permission denied (publickey,password), confirm enrollment was completed before generating another key. Verify the server host fingerprint locally with sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub before transferring the public key. After enrollment, inspect permissions and compare the enrolled public-key fingerprint with the client-generated fingerprint:
+
+```bash
+stat -c '%a %n' ~/.ssh ~/.ssh/authorized_keys
+ssh-keygen -lf ~/.ssh/authorized_keys
+```
+
+Expected permissions are 700 and 600 respectively. Retry the independent key-only login. Do not publish actual fingerprints or disable password authentication while the test is failing.
