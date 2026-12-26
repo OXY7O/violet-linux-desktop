@@ -11,3 +11,7 @@ PASS: backup created, packaged service enabled and active, dynamic local graphic
 ## Production idle acceptance
 
 Runtime PASS: persistent daemon active with zero restarts at test start; automatic lock observed at the first checkpoint, lock client in the graphical session scope rather than the idle service, display off at the second checkpoint with compositor lock retained. Observation window 615 seconds. Exact event timestamps and explicit post-wake visual report are not recorded. Automatic lock-before-sleep and reboot persistence remain pending. No raw host identifiers retained.
+
+## Automatic lock-before-sleep acceptance
+
+Runtime PASS: PrepareForSleep(true), explicit graphical session lock request, Wayland lock notification, then sleep inhibitor release, all before kernel deep S3 entry approximately two seconds later. Resume completed; lock client was present in the graphical session scope, compositor remained locked, display powered on, and zero failed system/user units were reported. Production idle journal also confirms 300 seconds between lock notification and display-off command. No repeat suspend required. Explicit visual unlock report and reboot persistence remain to be recorded. Delay inhibition is bounded by logind; this successful test is not a guarantee against every lock failure. Automatic idle suspend remains disabled.
