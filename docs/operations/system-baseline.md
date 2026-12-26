@@ -70,3 +70,41 @@ Missing packages or utilities are assessment findings, not automatic authorizati
 ## Publication
 
 Follow the [public repository policy](../security/public-repository-policy.md). Record only sanitized outcomes and generic implementation guidance.
+
+## Baseline validation follow-up
+
+| Check | Result |
+| --- | --- |
+| Main kernel, microcode package and firmware installed | PASS |
+| LTS kernel and Mesa | PENDING (not installed) |
+| Root and boot free space | PASS for current baseline |
+| Btrfs device error counters | PASS (all zero) |
+| Btrfs allocation details | PENDING (sudo authentication timed out) |
+| NetworkManager and SSH enablement and runtime | PASS |
+| SMART and EGL diagnostic utilities | PENDING (not found) |
+| Physical disk health | PENDING |
+
+A rotational disk indicator was observed. Confirm physical disk characteristics and health before storage tuning. Retain existing compression and compressed swap; do not enable SSD-specific maintenance based on assumptions. Zero Btrfs device errors do not establish physical disk health.
+
+### Storage diagnostics
+
+Authenticate sudo separately to avoid a password prompt timing out in a pasted command batch:
+
+```bash
+sudo -v
+sudo btrfs filesystem usage /
+```
+
+Install the diagnostic utility using a full Arch package transaction:
+
+```bash
+sudo pacman -Syu --needed smartmontools
+```
+
+Identify the internal disk with lsblk before reading SMART. Replace the example device with the verified disk:
+
+```bash
+sudo smartctl -H -A /dev/sdX
+```
+
+Review overall health, reallocated sectors, pending sectors, uncorrectable sectors and interface errors where supported. Keep raw output private. Do not run destructive tests or repairs. If the package transaction updates the kernel, plan a controlled reboot after checking boot artifacts; do not assume the running kernel changed immediately.
