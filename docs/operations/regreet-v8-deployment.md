@@ -1,0 +1,3 @@
+# Hyprland greeter v8 staging
+
+Nested visual acceptance and targeted ReGreet termination passed. Stage using scripts/stage-hyprland-greeter.sh as the desktop operator. The script reuses the installed digest-verified ReGreet release and creates root-owned launchers. It saves the existing Cage configuration and a candidate configuration without activating it. No package or PAM changes. The greeter requires a PAM-provided runtime directory. Physical seat startup, authentication handoff, logout and reboot remain unverified. Keep SSH and physical TTY recovery available. Do not restart greetd during an active desktop session. If activation fails, restore the saved config.toml and reboot. The staging directory is deliberately not overwritten on repeat runs.
