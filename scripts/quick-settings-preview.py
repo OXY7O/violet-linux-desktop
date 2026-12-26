@@ -414,6 +414,7 @@ class Panel(Gtk.Application):
                     row.add_css_class("network-row")
                     image = Gtk.Image.new_from_icon_name("network-wireless-symbolic")
                     image.set_pixel_size(18)
+                    tint_icon(image, "#4ade80" if active else "#60a5fa" if strength >= 55 else "#fbbf24" if strength >= 30 else "#f87171")
                     row.append(image)
                     labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
                     title = Gtk.Label(label=name, xalign=0, max_width_chars=18)
@@ -1095,7 +1096,7 @@ class Panel(Gtk.Application):
                     action = "Disconnect" if connected else "Connect" if carrier and state == NM.DeviceState.DISCONNECTED and len(device.get_available_connections()) == 1 else None
                     rows = [(device.get_iface(), status + (f" · {speed} Mbps" if carrier and speed else ""),
                              "network-wired-symbolic", connected, None, action,
-                             lambda _, d=device, c=connected: ethernet_action(d, c))]
+                             lambda _, d=device, c=connected: ethernet_action(d, c), "#4ade80" if connected else "#fbbf24" if carrier else "#a7a3b5")]
                     if carrier and state == NM.DeviceState.DISCONNECTED and not action:
                         rows.append(("Connection profile", "Select a wired profile in NetworkManager", "network-wired-symbolic"))
                     if active:
@@ -1284,9 +1285,9 @@ class Panel(Gtk.Application):
                                 battery = interfaces.get("org.bluez.Battery1", {}).get("Percentage")
                                 suffix = f" · {battery}%" if isinstance(battery, int) and 0 <= battery <= 100 else ""
                                 if props.get("Connected"):
-                                    connected.append((title, "Connected" + suffix, icon, True, path, "Disconnect"))
+                                    connected.append((title, "Connected" + suffix, icon, True, path, "Disconnect", None, "#4ade80"))
                                 elif props.get("Paired"):
-                                    paired.append((title, "Paired · Disconnected", icon, False, path, "Connect"))
+                                    paired.append((title, "Paired · Disconnected", icon, False, path, "Connect", None, "#a7a3b5"))
                                 else:
                                     available.append((title, "Previously discovered", icon, False, path, "Pair"))
                             groups = [
@@ -1319,13 +1320,10 @@ class Panel(Gtk.Application):
         grid = Gtk.Grid(column_spacing=8, row_spacing=8, column_homogeneous=True)
         box.append(grid)
         labels = {}
-        network_icon_styles = {}
-        def network_icon_color(name, status):
-            provider = network_icon_styles[name]
-            color = {"Wi-Fi": "#4ade80", "Bluetooth": "#60a5fa", "Ethernet": "#22d3ee"}[name]
-            if status not in ("Connected", "Enabled"):
-                color = "#fbbf24" if status == "Updating…" else "#a7a3b5"
+        def tint_icon(image, color):
+            provider = Gtk.CssProvider()
             provider.load_from_data(f"image {{ color: {color}; }}".encode())
+            image.get_style_context().add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
         for i, (name, icon) in enumerate([("Wi-Fi","network-wireless-symbolic"),("Bluetooth","bluetooth-symbolic"),("Ethernet","network-wired-symbolic"),("Battery","battery-full-symbolic")]):
             body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
             tile = Gtk.Button(child=body) if name in ("Wi-Fi", "Bluetooth") else body
@@ -1336,11 +1334,7 @@ class Panel(Gtk.Application):
             image = Gtk.Image.new_from_icon_name(icon)
             image.set_pixel_size(18)
             image.set_halign(Gtk.Align.START)
-            if name in ("Wi-Fi", "Bluetooth", "Ethernet"):
-                provider = Gtk.CssProvider()
-                network_icon_styles[name] = provider
-                image.get_style_context().add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
-                network_icon_color(name, "Checking…")
+            tint_icon(image, "#ffffff")
             body.append(image)
             body.append(Gtk.Label(label=name, xalign=0))
             status = Gtk.Label(label="Checking…", xalign=0)
@@ -1525,7 +1519,6 @@ class Panel(Gtk.Application):
             parent = tile.get_parent()
             (parent.add_css_class if value else parent.remove_css_class)("active")
             label.set_text("Updating…" if name in busy else status)
-            network_icon_color(name, label.get_text())
             tile.set_sensitive(value is not None and name not in busy)
         def wifi():
             devices = [d for d in nm.get_devices() if d.get_device_type() == NM.DeviceType.WIFI]
@@ -1586,7 +1579,6 @@ class Panel(Gtk.Application):
                 status="Connected" if active else ("Disabled" if name=="Wi-Fi" and not nm.wireless_get_enabled() else "Disconnected" if matching else "Unavailable")
                 tile,label=labels[name]
                 label.set_text(status)
-                network_icon_color(name, status)
                 (tile.add_css_class if active else tile.remove_css_class)("active")
                 parent = tile.get_parent()
                 (parent.add_css_class if active else parent.remove_css_class)("active")
