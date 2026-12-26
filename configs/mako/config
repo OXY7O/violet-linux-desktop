@@ -17,3 +17,16 @@ outer-margin=20,18
 
 markup=1
 format=<span weight="semibold" size="11pt">%s</span>\n<span foreground="#A9AAB5" size="9pt">%b</span>
+
+[app-name="OXY7-OSD"]
+anchor=bottom-center
+layer=overlay
+width=250
+height=70
+outer-margin=0,0,32,0
+margin=0
+padding=12
+default-timeout=1500
+ignore-timeout=1
+progress-color=over #8b5cf633
+format=<span weight="semibold" size="11pt">%s</span>

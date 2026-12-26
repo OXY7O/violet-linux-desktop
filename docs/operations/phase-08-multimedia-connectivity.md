@@ -51,3 +51,7 @@ Evaluate native Mako notification replacement with synchronous command result re
 ## Mako OSD capability and temporary preview
 
 Installed Mako supports per-application anchor, layer, timeout and progress hint; libnotify supports replacement IDs. Native progress fills the background rather than drawing a separate thin bar. Temporary preview restores original configuration on exit and does not modify multimedia controls. Preview uses sample values, not actual hardware state. Icon resolution, visual appearance, ordinary notification isolation and locked-session behavior require separate validation.
+
+## OSD visual acceptance and integration candidate
+
+Operator confirmed all five preview notifications and 7/7 visual checks. Native Mako selected. Candidate helper serializes hardware changes, reads actual values, replaces one notification, and suppresses OSD on observed lock state while retaining original key flags. Lock-state checks are best-effort, not an authentication boundary; compositor lock isolation must be validated. Deployment preserves local settings and backs up affected files. Runtime acceptance pending, including rapid repeat, notification replacement, expired IDs, lock behavior and reboot. Hardware-specific brightness floor retained pending portability work.
