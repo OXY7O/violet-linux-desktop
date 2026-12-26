@@ -1,6 +1,6 @@
 """Network settings inventory page."""
 import threading
-from gi.repository import Gtk, GLib
+from gi.repository import Gtk, GLib, Gdk
 from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details
 
 def populate(content, header):
@@ -48,12 +48,39 @@ def populate(content, header):
                 if not button.get_mapped():
                     return False
                 dialog = Gtk.Window(title="Connection Details", transient_for=content.get_root(), modal=True, default_width=540, default_height=480)
-                scroll = Gtk.ScrolledWindow()
-                panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-                for edge in ("top", "bottom", "start", "end"):
-                    getattr(panel, "set_margin_" + edge)(16)
+                dialog.add_css_class("violet-settings")
+                dialog.set_decorated(False)
+                dialog.set_default_size(620, 580)
+                shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+                shell.add_css_class("detail-shell")
+                dialog.set_child(shell)
+                top = Gtk.Box(spacing=8)
+                title_label = Gtk.Label(label="Connection Details", xalign=0, hexpand=True)
+                title_label.add_css_class("detail-heading")
+                top.append(title_label)
+                dismiss = Gtk.Button()
+                dismiss.set_child(Gtk.Image.new_from_icon_name("window-close-symbolic"))
+                dismiss.set_tooltip_text("Close")
+                dismiss.connect("clicked", lambda *_: dialog.close())
+                top.append(dismiss)
+                shell.append(top)
+                subtitle = Gtk.Label(label="Active Wi-Fi Connection", xalign=0)
+                subtitle.add_css_class("muted")
+                shell.append(subtitle)
+                scroll = Gtk.ScrolledWindow(vexpand=True)
+                scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+                panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+                panel.set_margin_end(8)
                 scroll.set_child(panel)
-                dialog.set_child(scroll)
+                shell.append(scroll)
+                keys = Gtk.EventControllerKey()
+                def on_key(controller, keyval, keycode, state):
+                    if keyval == Gdk.KEY_Escape:
+                        dialog.close()
+                        return True
+                    return False
+                keys.connect("key-pressed", on_key)
+                dialog.add_controller(keys)
                 for title, entries in [("Connection", [("SSID", ssid), ("Frequency", freq), ("Signal", signal + "%" if signal.isdigit() else "Unknown"), ("Security", "Open" if security in ("", "--") else security)])] + groups:
                     card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
                     card.add_css_class("section")
@@ -70,8 +97,11 @@ def populate(content, header):
                     panel.append(card)
                 close = Gtk.Button(label="Close")
                 close.connect("clicked", lambda *_: dialog.close())
-                panel.append(close)
+                close.add_css_class("detail-close")
+                close.set_halign(Gtk.Align.END)
+                shell.append(close)
                 dialog.present()
+                close.grab_focus()
                 return False
             GLib.idle_add(done)
         threading.Thread(target=worker, daemon=True).start()
@@ -164,7 +194,10 @@ def populate(content, header):
                         tile.append(status)
                         if active_group:
                             button = Gtk.Button()
-                            button.set_child(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+                            button.add_css_class("detail-chevron")
+                            chevron = Gtk.Label(label="›")
+                            chevron.set_markup('<span size="large">›</span>')
+                            button.set_child(chevron)
                             button.set_tooltip_text("Connection Details")
                             button.connect("clicked", lambda widget, a=ssid, b=freq, c=signal, d=security: show_details(widget, a, b, c, d))
                             tile.append(button)
