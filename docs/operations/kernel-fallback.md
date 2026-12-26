@@ -31,3 +31,32 @@ After the pre-installation gate passes, back up the current GRUB configuration, 
 - LTS installation, GRUB menu validation and boot tests: not executed.
 
 Publish only sanitized evidence in accordance with the public repository policy.
+
+## Boot readiness and installation procedure
+
+Boot mount, available capacity, primary kernel artifacts and visible GRUB menu were observed. No GRUB syntax errors were reported. SSH policy persistence remains unverified; confirm effective policy and independent key-only access before proceeding. Ensure physical console access.
+
+```bash
+sudo cp -a /boot/grub/grub.cfg "/boot/grub/grub.cfg.backup-$(date +%Y%m%d-%H%M%S)"
+sudo cp -a /etc/default/grub "/etc/default/grub.backup-$(date +%Y%m%d-%H%M%S)"
+sudo pacman -Syu --needed linux-lts
+```
+
+Stop on package or initramfs errors. Retain the primary kernel. Headers are not required unless an external module build requires them.
+
+```bash
+pacman -Q linux linux-lts
+ls -lh /usr/lib/modules/
+ls -lh /boot/vmlinuz* /boot/initramfs*
+df -h /boot
+```
+
+After successful artifact validation:
+
+```bash
+sudo grub-mkconfig -o /boot/grub/grub.cfg
+sudo grub-script-check /boot/grub/grub.cfg && echo GRUB_SYNTAX=PASS
+sudo grep -E '^[[:space:]]*(menuentry|submenu|linux[[:space:]])' /boot/grub/grub.cfg
+```
+
+Do not reboot until both kernel entries and the intended default have been verified. A numeric default index can select a different kernel after regeneration. Installation and boot qualification remain pending operator evidence.
