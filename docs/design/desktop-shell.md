@@ -19,3 +19,7 @@ Operator runtime discovery passed GTK4, GTK4 Layer Shell, Python GObject and lib
 ## Preview v2 refinement
 
 Operator screenshot confirms top bar renders; hover treatment requires refinement. Quick Settings default transparent, neutral hover, Violet reserved for active state; placeholder tooltip disabled and battery spacing increased. Operator reported brightness-down regression; investigate graphical helper and actual backlight state before permanent deployment. No permission changes or network mutations.
+
+## Quick Settings read-only prototype
+
+Top bar v2 screenshot reviewed positively for layout and default state; hover remains unverified. Operator requested continuation. GTK4 layer-shell panel reads live NetworkManager, BlueZ, battery, volume and brightness state. No toggles, credentials, power actions or network mutations. Escape and close button dismiss; application activation toggles existing window. Preview only, no permanent Waybar changes. Runtime and visual acceptance pending. Polling and synchronous subprocess latency require review before production.

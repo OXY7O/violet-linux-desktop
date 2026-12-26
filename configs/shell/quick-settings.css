@@ -1,0 +1,10 @@
+window.violet { background: #1c1d25; color: #e5e7eb; border: 1px solid #383943; border-radius: 8px; font-family: Inter, sans-serif; font-size: 12px; }
+.panel { padding: 14px; }
+.heading { font-size: 15px; font-weight: 600; }
+.tile { background: #292a32; border-radius: 6px; padding: 10px; }
+.tile.active { background: #392b53; }
+.muted { color: #a9aab5; font-size: 11px; }
+button { background: transparent; color: #e5e7eb; border: none; box-shadow: none; border-radius: 5px; }
+button:hover { background: #30313b; }
+progressbar trough { background: #383943; border-radius: 5px; min-height: 6px; }
+progressbar progress { background: #8b5cf6; border-radius: 5px; min-height: 6px; }
