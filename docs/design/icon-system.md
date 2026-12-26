@@ -61,3 +61,7 @@ Named SVG lookup did not resolve the custom theme in visual QA. Generate 24 px P
 ## Compact typography follow-up
 
 User accepted notification appearance and requested a smaller launcher. Use Inter 9 pt, line-height 18, horizontal padding 12, vertical padding 8 and inner padding 6. Retain width 36 characters and eight rows. Validate long labels and actual rendering at native resolution before accepting. Notification configuration unchanged.
+
+## User visual acceptance
+
+User accepted the compact launcher and notification appearance for the current desktop baseline. No further cosmetic iteration required before desktop integration. Acceptance is user-reported, not automated runtime certification.
