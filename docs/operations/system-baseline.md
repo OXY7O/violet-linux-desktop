@@ -108,3 +108,22 @@ sudo smartctl -H -A /dev/sdX
 ```
 
 Review overall health, reallocated sectors, pending sectors, uncorrectable sectors and interface errors where supported. Keep raw output private. Do not run destructive tests or repairs. If the package transaction updates the kernel, plan a controlled reboot after checking boot artifacts; do not assume the running kernel changed immediately.
+
+## Storage validation result
+
+- Btrfs allocation readback: PASS; no missing devices, sufficient unallocated space, data SINGLE and metadata/system DUP.
+- SMART utility installation: PASS.
+- SMART overall health and reported sector/interface error counters: PASS at inspection time.
+- Disk age: REVIEW; retain external backups and monitor trends. SMART health is not a guarantee of reliability. Extended self-test and full surface integrity remain unverified.
+- Retain existing compression and allocation profiles. No balance, repair or defragmentation is required by these findings. DUP is not protection against physical disk failure.
+
+## Next stage: SSH authentication preparation
+
+Keep the current SSH session and local console available. On the server, inspect effective authentication settings without changing them:
+
+```bash
+sudo sshd -t
+sudo sshd -T | grep -E '^(pubkeyauthentication|passwordauthentication|kbdinteractiveauthentication|permitrootlogin|authorizedkeysfile) '
+```
+
+On the trusted client, inspect existing public keys before generating a new dedicated Ed25519 key. Never overwrite existing keys or publish key material. Install only the public key for the intended account, test a separate key-only SSH session, and only then consider disabling password authentication. Keep rollback access available. No authentication policy changes are part of this assessment.
