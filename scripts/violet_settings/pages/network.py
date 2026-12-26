@@ -44,6 +44,10 @@ def populate(content, header):
         refresh.set_sensitive(False)
         toggle.set_sensitive(False)
         error.set_visible(False)
+        if rescan:
+            error.set_text("Scanning Nearby Networks…")
+            error.set_visible(True)
+        wifi_body.set_sensitive(False)
         def worker():
             failure = None
             try:
@@ -58,12 +62,16 @@ def populate(content, header):
             try:
                 wireless = wifi_snapshot(rescan=rescan)
             except Exception:
-                wireless = None
-                failure = failure or "Unable to read or scan Wi-Fi networks."
+                failure = failure or "Scan Failed — Showing Cached Networks" if rescan else failure or "Unable to read Wi-Fi networks."
+                try:
+                    wireless = wifi_snapshot() if rescan else None
+                except Exception:
+                    wireless = None
             def done():
                 nonlocal busy
                 busy = False
                 refresh.set_sensitive(True)
+                wifi_body.set_sensitive(True)
                 while wifi_body.get_first_child():
                     wifi_body.remove(wifi_body.get_first_child())
                 radio_state = wireless["radio"] if wireless else "unavailable"
@@ -75,6 +83,9 @@ def populate(content, header):
                 toggle.set_sensitive(radio_state in ("enabled", "disabled") and not airplane_active())
                 error.set_text(failure or ("Disable Airplane Mode to change Wi-Fi." if airplane_active() else ""))
                 error.set_visible(bool(error.get_text()))
+                if rescan and not failure and radio_state == "enabled":
+                    error.set_text("Scan Complete · " + str(len(wireless["aps"])) + " Access Point(s)")
+                    error.set_visible(True)
                 radio.remove_css_class("service-active")
                 radio.remove_css_class("muted")
                 radio.add_css_class("service-active" if radio_state == "enabled" else "muted")
@@ -92,7 +103,7 @@ def populate(content, header):
                     wifi_body.append(heading_row)
                     records = [ap for ap in aps if (ap[0] == "*") == active_group]
                     if not records:
-                        wifi_body.append(Gtk.Label(label="Unavailable" if wireless is None else "Wi-Fi Disabled" if radio_state == "disabled" else ("No Other Networks Found" if rescan else "Scan for Nearby Networks") if not active_group else "Not Connected", xalign=0))
+                        wifi_body.append(Gtk.Label(label="Unavailable" if wireless is None else "Wi-Fi Disabled" if radio_state == "disabled" else ("Scan Failed" if rescan and failure else "No Other Networks Found" if rescan else "Scan for Nearby Networks") if not active_group else "Not Connected", xalign=0))
                     for used, ssid, freq, signal, security in records:
                         tile = Gtk.Box(spacing=12)
                         tile.add_css_class("service-tile")
