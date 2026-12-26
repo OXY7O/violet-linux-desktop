@@ -840,12 +840,22 @@ class Panel(Gtk.Application):
                                 if not props or props.get("Adapter") not in powered:
                                     continue
                                 title = props.get("Alias") or props.get("Name") or props.get("Address") or "Unknown device"
+                                icon = {"audio-headphones": "audio-headphones-symbolic",
+                                        "audio-headset": "audio-headset-symbolic",
+                                        "audio-card": "audio-card-symbolic",
+                                        "input-mouse": "input-mouse-symbolic",
+                                        "input-keyboard": "input-keyboard-symbolic",
+                                        "input-gaming": "input-gaming-symbolic",
+                                        "phone": "phone-symbolic",
+                                        "computer": "computer-symbolic"}.get(props.get("Icon"), "bluetooth-symbolic")
+                                battery = interfaces.get("org.bluez.Battery1", {}).get("Percentage")
+                                suffix = f" · {battery}%" if isinstance(battery, int) and 0 <= battery <= 100 else ""
                                 if props.get("Connected"):
-                                    connected.append((title, "Connected", "bluetooth-symbolic", True, path, "Disconnect"))
+                                    connected.append((title, "Connected" + suffix, icon, True, path, "Disconnect"))
                                 elif props.get("Paired"):
-                                    paired.append((title, "Paired · Disconnected", "bluetooth-symbolic", False, path, "Connect"))
+                                    paired.append((title, "Paired · Disconnected", icon, False, path, "Connect"))
                                 else:
-                                    available.append((title, "Previously discovered", "bluetooth-symbolic", False, path, "Pair"))
+                                    available.append((title, "Previously discovered", icon, False, path, "Pair"))
                             groups = [
                                 ("Connected devices", connected or [("No connected devices", "Bluetooth enabled", "bluetooth-symbolic")]),
                                 ("Paired devices", paired or [("No paired devices to connect", "No disconnected paired devices", "bluetooth-symbolic")]),
