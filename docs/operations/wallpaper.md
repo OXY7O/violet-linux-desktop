@@ -17,3 +17,7 @@ Hyprpaper 0.8.5 configuration and runtime rendering require local acceptance. Do
 ## Native lossless revision
 
 The user reported blur in the WebP preview. The replacement is a vector reconstruction rendered to 1366 x 768 PNG, SHA256 df6e993d2cec93c151f227f4ebc216e51de89985a0267b4d8dffe4defbbde4c9. Transfer oxy7-violet-1366x768.png to the home directory and run the deployment script. Restart only Hyprpaper. The previous WebP remains available locally. Visual QA and VNC compression diagnosis remain pending. Public artwork ingestion is deferred pending trademark review.
+
+## Visual acceptance
+
+Operator accepted the native lossless wallpaper on 2026-12-26. Visual acceptance is operator-reported; independent runtime evidence and session autostart remain pending. No further cosmetic revision is required. Public asset ingestion remains deferred.
