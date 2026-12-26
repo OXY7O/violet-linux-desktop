@@ -39,3 +39,6 @@ window.background { background-image: linear-gradient(135deg, #35254e 0%, #35254
 button.oxy7-edit { background: transparent; border-color: transparent; color: #a78bfa; font-size: 9pt; padding: 0 4px; min-height: 0; min-width: 0; }
 button.oxy7-edit:hover { background: #2d263e; }
 button.oxy7-edit:checked { background: #2d263e; border-color: transparent; }
+
+window.background { background-image: url("violet-signature.svg"); background-size: cover; background-position: center; background-repeat: no-repeat; }
+button.oxy7-edit label { color: #a78bfa; }
