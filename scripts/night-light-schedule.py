@@ -75,7 +75,24 @@ def run():
     config = read(CONFIG, {"mode": "manual"})
     mode = config.get("mode")
     if mode == "manual":
-        STATE.unlink(missing_ok=True)
+        session = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE", "")
+        key = {"mode": "manual", "session": session}
+        if read(STATE, {}) == key:
+            return
+        preference = read(ROOT / "night-light-preferences.json", {})
+        # Restore only on a new session, not when switching from an automatic mode.
+        previous = read(STATE, {})
+        if previous.get("session") != session and preference:
+            temp = preference.get("temperature")
+            enabled = preference.get("enabled")
+            if type(temp) is not int or not 2500 <= temp <= 6400 or type(enabled) is not bool:
+                raise ValueError("Invalid manual preference")
+            target = temp if enabled else 6500
+            result = subprocess.check_output(["hyprctl", "hyprsunset", "temperature", str(target)], text=True, timeout=5).strip()
+            actual = subprocess.check_output(["hyprctl", "hyprsunset", "temperature"], text=True, timeout=5).strip()
+            if result != "ok" or actual != str(target):
+                raise RuntimeError("Manual restoration verification failed")
+        write(STATE, key)
         return
     temp = config.get("temperature", 4500)
     if type(temp) is not int or not 2500 <= temp <= 6400:
