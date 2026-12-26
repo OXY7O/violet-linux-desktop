@@ -73,7 +73,7 @@ class Panel(Gtk.Application):
         back.update_property([Gtk.AccessibleProperty.LABEL], ["Back"])
         back.add_css_class("panel-close")
         back.set_tooltip_text("Back")
-        back.connect("clicked", lambda *_: leave_details())
+        back.connect("clicked", lambda *_: wifi_details() if detail_title.get_text() == "Saved networks" else leave_details())
         detail_header.append(back)
         detail_title = Gtk.Label(xalign=0, hexpand=True)
         detail_title.add_css_class("heading")
@@ -161,7 +161,7 @@ class Panel(Gtk.Application):
                 button.add_css_class("tile")
                 button.connect("clicked", callback)
                 detail_body.append(button)
-            def run_operation(args):
+            def run_operation(args, return_saved=False):
                 nonlocal wifi_operation
                 if wifi_operation or "Wi-Fi" in busy:
                     return
@@ -176,7 +176,9 @@ class Panel(Gtk.Application):
                     wifi_operation = False
                     busy.discard("Wi-Fi")
                     wifi()
-                    if stack.get_visible_child_name() == "details" and detail_title.get_text() == "Wi-Fi":
+                    if return_saved and stack.get_visible_child_name() == "details" and detail_title.get_text() == "Saved networks":
+                        saved_networks("Profile updated" if ok else "Profile update failed")
+                    elif stack.get_visible_child_name() == "details" and detail_title.get_text() == "Wi-Fi":
                         wifi_details(message="Connection updated" if ok else "Connection failed. Check network availability and saved credentials.")
                     return False
                 def worker():
@@ -206,12 +208,12 @@ class Panel(Gtk.Application):
                 actions = Gtk.Box(spacing=8, halign=Gtk.Align.END)
                 cancel = Gtk.Button(label="Cancel")
                 cancel.add_css_class("auth-action")
-                cancel.connect("clicked", lambda *_: wifi_details())
+                cancel.connect("clicked", lambda *_: saved_networks() if label == "Forget" else wifi_details())
                 actions.append(cancel)
                 confirm_button = Gtk.Button(label=label or ("Disconnect" if title.startswith("Disconnect") else "Connect"))
                 confirm_button.add_css_class("auth-action")
                 confirm_button.add_css_class("auth-primary")
-                confirm_button.connect("clicked", lambda *_: run_operation(args))
+                confirm_button.connect("clicked", lambda *_: run_operation(args, label == "Forget"))
                 actions.append(confirm_button)
                 detail_body.append(actions)
             def authenticate(ap, name, key_mgmt, error_message=""):
@@ -363,40 +365,49 @@ class Panel(Gtk.Application):
                 actions.append(connect)
                 detail_body.append(actions)
                 entry.grab_focus()
-            def saved_networks():
+            def saved_networks(message=""):
                 nonlocal detail_generation
                 detail_generation += 1
+                detail_title.set_text("Saved networks")
                 wifi_refresh_button.set_visible(False)
                 clear_details()
-                section("Saved networks")
+                scroll.set_min_content_height(0)
+                scroll.get_vadjustment().set_value(0)
+                if message:
+                    section(message)
                 active_uuids = {a.get_uuid() for a in nm.get_active_connections()}
                 profiles = [p for p in nm.get_connections() if p.get_setting_wireless()]
                 if not profiles:
                     section("No saved networks")
+                networks = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                networks.add_css_class("network-list")
+                detail_body.append(networks)
                 for profile in sorted(profiles, key=lambda p: p.get_id().casefold()):
                     uuid = profile.get_uuid()
                     name = profile.get_id()
-                    row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                    row = Gtk.Box(spacing=8)
                     row.add_css_class("network-row")
-                    title = Gtk.Label(label=name, xalign=0, wrap=True, max_width_chars=28)
-                    row.append(title)
-                    auto = Gtk.CheckButton(label="Connect automatically", active=profile.get_setting_connection().get_autoconnect())
+                    image = Gtk.Image.new_from_icon_name("network-wireless-symbolic")
+                    image.set_pixel_size(18)
+                    row.append(image)
+                    labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3, hexpand=True)
+                    title = Gtk.Label(label=name, xalign=0, max_width_chars=18)
+                    title.set_ellipsize(3)
+                    title.set_tooltip_text(name)
+                    labels.append(title)
+                    auto = Gtk.CheckButton(label="Auto-connect", active=profile.get_setting_connection().get_autoconnect())
                     auto.add_css_class("auth-auto")
-                    auto.connect("toggled", lambda widget, u=uuid: run_operation(["nmcli", "connection", "modify", "uuid", u, "connection.autoconnect", "yes" if widget.get_active() else "no"]))
-                    row.append(auto)
-                    actions = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+                    auto.connect("toggled", lambda widget, u=uuid: run_operation(["nmcli", "connection", "modify", "uuid", u, "connection.autoconnect", "yes" if widget.get_active() else "no"], True))
+                    labels.append(auto)
+                    row.append(labels)
                     forget = Gtk.Button(label="Forget")
-                    forget.add_css_class("auth-action")
+                    forget.add_css_class("network-action")
+                    forget.set_valign(Gtk.Align.CENTER)
                     forget.set_sensitive(uuid not in active_uuids)
                     forget.set_tooltip_text("Disconnect before forgetting" if uuid in active_uuids else "Remove saved credentials")
                     forget.connect("clicked", lambda _, u=uuid, n=name: confirm("Forget " + n + "?", ["nmcli", "connection", "delete", "uuid", u], "Forget", "Saved credentials will be removed."))
-                    actions.append(forget)
-                    row.append(actions)
-                    detail_body.append(row)
-                back_to_list = Gtk.Button(label="Available networks")
-                back_to_list.add_css_class("auth-action")
-                back_to_list.connect("clicked", lambda *_: wifi_details())
-                detail_body.append(back_to_list)
+                    row.append(forget)
+                    networks.append(row)
             def show(error=False):
                 if not current():
                     return
@@ -448,12 +459,16 @@ class Panel(Gtk.Application):
                     network_row(detail_body, ssid(active) or "Hidden network", f"Connected · {active.get_strength()}%", active.get_strength(), security(active) != "Open", True, lambda *_: confirm("Disconnect Wi-Fi?", ["nmcli", "--wait", "25", "device", "disconnect", device.get_iface()]))
                 else:
                     section("Not connected")
-                saved_button = Gtk.Button(label="Saved networks")
-                saved_button.add_css_class("auth-action")
-                saved_button.set_halign(Gtk.Align.END)
+                heading_row = Gtk.Box(spacing=8)
+                heading = Gtk.Label(label="Available networks", xalign=0, hexpand=True)
+                heading.add_css_class("muted")
+                heading_row.append(heading)
+                saved_button = Gtk.Button(label="Saved")
+                saved_button.add_css_class("network-action")
+                saved_button.set_tooltip_text("Manage saved networks")
                 saved_button.connect("clicked", lambda *_: saved_networks())
-                detail_body.append(saved_button)
-                section("Available networks")
+                heading_row.append(saved_button)
+                detail_body.append(heading_row)
                 networks = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
                 networks.add_css_class("network-list")
                 detail_body.append(networks)
