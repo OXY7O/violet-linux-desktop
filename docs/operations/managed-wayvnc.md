@@ -1,0 +1,3 @@
+# Managed WayVNC
+
+Install the repository unit under ~/.config/systemd/user. Bind only 127.0.0.1:5900, require the graphical session, inherit its Wayland environment. Enable before migration; stop the existing manual process from a separate SSH shell, then start the unit and reconnect the tunnel. No lingering, pre-login VNC, firewall changes or public listener. Verify MainPID, process count and socket binding. Rollback: disable --now oxy7-wayvnc.service and restart the previous manual command. Emoji package and glyph coverage reported PASS; actual toolkit rendering not yet verified. Clean startup options verified available; no security updates disabled.

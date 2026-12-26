@@ -15,7 +15,8 @@ hl.config({
     },
     animations = { enabled = false },
     dwindle = { preserve_split = true },
-    misc = { force_default_wallpaper = 0, disable_hyprland_logo = true },
+    misc = { force_default_wallpaper = 0, disable_hyprland_logo = true, disable_splash_rendering = true },
+    ecosystem = { no_update_news = true },
     input = { kb_layout = "us", follow_mouse = 1, sensitivity = 0,
               touchpad = { natural_scroll = false } },
 })
