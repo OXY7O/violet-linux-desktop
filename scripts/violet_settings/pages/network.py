@@ -1,7 +1,7 @@
 """Network settings inventory page."""
 import threading
 from gi.repository import Gtk, GLib, Gdk
-from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details
+from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details, wifi_connection_action
 
 def navigation_chevron(left=False):
     path = "M9 3 L5 7 L9 11" if left else "M5 3 L9 7 L5 11"
@@ -124,7 +124,7 @@ def populate(content, header):
                 return False
             GLib.idle_add(done)
         threading.Thread(target=worker, daemon=True).start()
-    def load(*_, rescan=False, desired=None):
+    def load(*_, rescan=False, desired=None, action=None):
         nonlocal busy
         if busy or not content.get_mapped():
             return
@@ -139,10 +139,12 @@ def populate(content, header):
         def worker():
             failure = None
             try:
-                if desired is not None:
+                if action is not None:
+                    wifi_connection_action(*action)
+                elif desired is not None:
                     set_wifi(desired)
             except Exception:
-                failure = "Unable to change Wi-Fi radio. Check Airplane Mode or permissions."
+                failure = "Connection Action Failed — Check Saved Profile or Permissions." if action is not None else "Unable to change Wi-Fi radio. Check Airplane Mode or permissions."
             try:
                 data = snapshot()
             except Exception:
@@ -219,6 +221,45 @@ def populate(content, header):
                             button.set_tooltip_text("Connection Details")
                             button.connect("clicked", lambda widget, a=ssid, b=freq, c=signal, d=security: show_details(widget, a, b, c, d))
                             tile.append(button)
+                        if ssid:
+                            action_button = Gtk.Button(label="Disconnect" if active_group else "Connect")
+                            action_button.set_sensitive(not airplane_active())
+                            def confirm_action(widget, name=ssid, disconnect=active_group):
+                                dialog = Gtk.Window(title="Wi-Fi Connection", transient_for=content.get_root(), modal=True, decorated=False, default_width=360)
+                                dialog.add_css_class("violet-settings")
+                                panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+                                panel.add_css_class("detail-shell")
+                                heading = Gtk.Label(label="Disconnect Wi-Fi?" if disconnect else "Connect to Wi-Fi?", xalign=0)
+                                heading.add_css_class("detail-heading")
+                                panel.append(heading)
+                                panel.append(Gtk.Label(label=name, xalign=0, wrap=True))
+                                note = Gtk.Label(label="This may interrupt active network sessions." if disconnect else "Uses an existing saved connection profile.", xalign=0, wrap=True)
+                                note.add_css_class("muted")
+                                panel.append(note)
+                                actions = Gtk.Box(spacing=8, homogeneous=True)
+                                cancel = Gtk.Button(label="Cancel")
+                                proceed = Gtk.Button(label="Disconnect" if disconnect else "Connect")
+                                cancel.connect("clicked", lambda *_: dialog.close())
+                                def apply(*_):
+                                    dialog.close()
+                                    load(action=(name, disconnect))
+                                proceed.connect("clicked", apply)
+                                actions.append(cancel)
+                                actions.append(proceed)
+                                panel.append(actions)
+                                dialog.set_child(panel)
+                                keys = Gtk.EventControllerKey()
+                                def key_pressed(controller, keyval, keycode, state):
+                                    if keyval == Gdk.KEY_Escape:
+                                        dialog.close()
+                                        return True
+                                    return False
+                                keys.connect("key-pressed", key_pressed)
+                                dialog.add_controller(keys)
+                                dialog.set_focus(cancel)
+                                dialog.present()
+                            action_button.connect("clicked", confirm_action)
+                            tile.append(action_button)
                         wifi_body.append(tile)
                 for key, body in sections.items():
                     while body.get_first_child():
