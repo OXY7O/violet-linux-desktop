@@ -73,13 +73,14 @@
   },
   "pulseaudio": {
     "format": "{icon}",
-    "format-muted": "",
+    "format-muted": "",
     "format-icons": [
       "",
       "",
       ""
     ],
-    "tooltip-format": "Volume {volume}%"
+    "tooltip-format": "Volume {volume}%",
+    "tooltip-format-muted": "Muted · {volume}%"
   },
   "battery": {
     "format": "{icon}  {capacity}%",
