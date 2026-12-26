@@ -1729,7 +1729,7 @@ class Panel(Gtk.Application):
                 result, fds = bus.call_with_unix_fd_list_sync(
                     "org.freedesktop.login1", "/org/freedesktop/login1",
                     "org.freedesktop.login1.Manager", "Inhibit",
-                    GLib.Variant("(ssss)", ("idle:sleep", "Violet", "Keep Awake", "block")),
+                    GLib.Variant("(ssss)", ("idle", "Violet", "Keep Awake", "block")),
                     GLib.VariantType.new("(h)"), Gio.DBusCallFlags.NONE, 2000, None, None)
                 import os
                 fd = fds.get(result.unpack()[0])
