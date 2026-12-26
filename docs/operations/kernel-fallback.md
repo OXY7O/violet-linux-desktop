@@ -60,3 +60,19 @@ sudo grep -E '^[[:space:]]*(menuentry|submenu|linux[[:space:]])' /boot/grub/grub
 ```
 
 Do not reboot until both kernel entries and the intended default have been verified. A numeric default index can select a different kernel after regeneration. Installation and boot qualification remain pending operator evidence.
+
+## Installation acceptance and default selection
+
+Both kernel packages, module directories, kernel images and initramfs artifacts were observed. LTS initramfs generation and GRUB syntax validation passed. Boot capacity remains sufficient. Both kernel entries are present. The generated top-level entry selects LTS, so the numeric default of zero does not preserve the intended primary kernel.
+
+After confirming the exact submenu and entry titles in the generated configuration, select the primary kernel explicitly:
+
+```bash
+sudo sed -i 's|^GRUB_DEFAULT=.*|GRUB_DEFAULT="Advanced options for Arch Linux>Arch Linux, with Linux linux"|' /etc/default/grub
+sudo grub-mkconfig -o /boot/grub/grub.cfg
+sudo grub-script-check /boot/grub/grub.cfg && echo GRUB_SYNTAX=PASS
+grep '^GRUB_DEFAULT=' /etc/default/grub
+sudo grep -E '^[[:space:]]*set default=' /boot/grub/grub.cfg
+```
+
+Review the generated default and both entries before rebooting. Use the local console to select LTS manually for qualification, then reboot to the primary default. After each boot check uname -r, systemctl --failed, NetworkManager and sshd active status, internet connectivity and independent SSH key login. Keep the installation USB available. Do not remove either kernel. Default selection and runtime tests remain pending. An os-prober warning is not a blocker for a confirmed single-OS installation; a generated firmware settings entry does not establish actual firmware boot mode.
