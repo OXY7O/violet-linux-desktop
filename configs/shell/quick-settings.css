@@ -37,10 +37,9 @@ button.audio-toggle:focus-visible { outline: 1px solid #a78bfa; outline-offset: 
 .split-tile.active { background: #392b53; }
 .split-tile .split-main { border-radius: 8px 0 0 8px; }
 button.split-more { min-width: 28px; padding: 0; margin: 0; border-radius: 0 8px 8px 0; background: transparent; }
-button.split-more drawingarea { color: #a9aab5; }
-.split-tile.active button.split-more drawingarea { color: #b8a6d4; }
+button.split-more image { color: #a9aab5; }
+.split-tile.active button.split-more image { color: #b8a6d4; }
 button.split-more:hover { background: #ffffff10; }
-button.split-more:hover drawingarea { color: #e5e7eb; }
+button.split-more:hover image { color: #e5e7eb; }
 button.split-more:focus-visible { outline: 1px solid #a78bfa; outline-offset: -2px; }
 
-button.split-more { border-left: 1px solid #ffffff12; }
