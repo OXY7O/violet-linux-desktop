@@ -1,0 +1,35 @@
+
+window.violet-settings { background: #1c1d25; color: #e5e7eb; font-family: Inter, sans-serif; font-size: 12px; }
+.violet-settings headerbar { background: #22232b; color: #e5e7eb; }
+.violet-settings .sidebar { background: #22232b; padding: 12px; }
+.violet-settings searchentry { background: #292a32; color: #e5e7eb; border: 1px solid #45434f; border-radius: 7px; box-shadow: none; outline: none; }
+.violet-settings searchentry:focus-within { border-color: #8066ad; box-shadow: none; outline: none; }
+.violet-settings searchentry text { color: #e5e7eb; }
+.violet-settings searchentry text placeholder { color: #a9aab5; }
+.violet-settings .sidebar entry,
+.violet-settings .sidebar searchentry entry {
+    background: #292a32;
+    color: #e5e7eb;
+    border: 1px solid #45434f;
+    border-radius: 7px;
+    outline: none;
+    box-shadow: none;
+}
+.violet-settings .sidebar entry:focus,
+.violet-settings .sidebar entry:focus-within,
+.violet-settings .sidebar searchentry entry:focus-within {
+    border-color: #8066ad;
+    outline: none;
+    box-shadow: none;
+}
+
+
+.violet-settings list { background: transparent; color: #e5e7eb; }
+.violet-settings row { border-radius: 7px; margin: 2px 0; padding: 9px; }
+.violet-settings row:hover { background: #30313b; }
+.violet-settings row:selected { background: #392b53; color: #e5e7eb; }
+.violet-settings image { color: #ffffff; }
+.violet-settings .content { padding: 24px; }
+.violet-settings .heading { font-size: 22px; font-weight: 600; }
+.violet-settings .muted { color: #a9aab5; }
+.violet-settings .section { background: #292a32; border-radius: 8px; padding: 16px; }
