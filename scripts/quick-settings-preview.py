@@ -87,6 +87,12 @@ class Panel(Gtk.Application):
         wifi_refresh_button.set_visible(False)
         wifi_refresh_button.connect("clicked", lambda *_: wifi_details(True))
         detail_header.append(wifi_refresh_button)
+        bt_refresh = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
+        bt_refresh.add_css_class("panel-close")
+        bt_refresh.set_tooltip_text("Scan for Bluetooth devices")
+        bt_refresh.set_visible(False)
+        bt_refresh.connect("clicked", lambda *_: open_details(None, "Bluetooth", True))
+        detail_header.append(bt_refresh)
         detail_header.append(detail_close)
         detail.append(detail_header)
         scroll = Gtk.ScrolledWindow()
@@ -100,9 +106,13 @@ class Panel(Gtk.Application):
         detail_body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         scroll.set_child(detail_body)
         detail_generation = 0
+        bt_cancel = threading.Event()
+        bt_scan_lock = threading.Lock()
         def leave_details():
             nonlocal detail_generation
             detail_generation += 1
+            bt_cancel.set()
+            bt_refresh.set_visible(False)
             clear_details()
             stack.set_visible_child_name("overview")
         def clear_details():
@@ -499,7 +509,13 @@ class Panel(Gtk.Application):
                 device.request_scan_async(None, scanned, None)
             else:
                 show()
-        def open_details(_, name):
+        def open_details(_, name, scan=False):
+            nonlocal bt_cancel
+            bt_cancel.set()
+            bt_cancel = threading.Event()
+            cancel = bt_cancel
+            bt_refresh.set_visible(name == "Bluetooth")
+            bt_refresh.set_sensitive(False)
             wifi_refresh_button.set_visible(False)
             if name == "Wi-Fi":
                 wifi_details(True)
@@ -509,12 +525,13 @@ class Panel(Gtk.Application):
             generation = detail_generation
             detail_title.set_text(name)
             clear_details()
-            section("Checking…")
+            section("Scanning for devices…" if scan else "Checking…")
             stack.set_visible_child_name("details")
             def finish(groups):
                 if generation != detail_generation or stack.get_visible_child_name() != "details":
                     return False
                 clear_details()
+                bt_refresh.set_sensitive(name == "Bluetooth")
                 for heading, rows in groups:
                     section(heading)
                     for row in rows:
@@ -538,6 +555,38 @@ class Panel(Gtk.Application):
                         powered = {path for path, props in adapters.items()
                                    if props.get("Powered", False)}
                         groups = []
+                        if scan and powered and not cancel.is_set():
+                            if not bt_scan_lock.acquire(blocking=False):
+                                GLib.idle_add(finish, [("Bluetooth", [("Scan busy", "Try again shortly", "bluetooth-symbolic")])])
+                                return
+                            started = []
+                            try:
+                                for path in sorted(powered):
+                                    if cancel.is_set():
+                                        break
+                                    bus.call_sync("org.bluez", path, "org.bluez.Adapter1",
+                                                  "StartDiscovery", None, None,
+                                                  Gio.DBusCallFlags.NONE, 3000, None)
+                                    started.append(path)
+                                cancel.wait(8)
+                                if not cancel.is_set():
+                                    objects = bus.call_sync(
+                                        "org.bluez", "/", "org.freedesktop.DBus.ObjectManager",
+                                        "GetManagedObjects", None, None,
+                                        Gio.DBusCallFlags.NONE, 3000, None).unpack()[0]
+                            finally:
+                                try:
+                                    for path in started:
+                                        try:
+                                            bus.call_sync("org.bluez", path, "org.bluez.Adapter1",
+                                                          "StopDiscovery", None, None,
+                                                          Gio.DBusCallFlags.NONE, 3000, None)
+                                        except GLib.Error as error:
+                                            print("Bluetooth discovery cleanup failed:", error.message, flush=True)
+                                finally:
+                                    bt_scan_lock.release()
+                            if cancel.is_set():
+                                return
                         if not powered:
                             groups = [("Adapter", [("Bluetooth",
                                 "Disabled" if adapters else "Unavailable",
@@ -558,7 +607,7 @@ class Panel(Gtk.Application):
                             groups = [
                                 ("Connected devices", connected or [("No connected devices", "Bluetooth enabled", "bluetooth-symbolic")]),
                                 ("Paired devices", paired or [("No paired devices to connect", "No disconnected paired devices", "bluetooth-symbolic")]),
-                                ("Discovered devices", available or [("No discovered devices", "Discovery inactive", "bluetooth-symbolic")])]
+                                ("Discovered devices", available or [("No discovered devices", "Scan again to search nearby" if scan else "Use refresh to scan nearby", "bluetooth-symbolic")])]
                     except (GLib.Error, OSError):
                         groups = [("Bluetooth", [("Service unavailable", "Unable to read BlueZ device state", "bluetooth-symbolic")])]
                 else:
