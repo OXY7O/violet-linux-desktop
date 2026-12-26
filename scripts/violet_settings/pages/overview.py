@@ -171,6 +171,12 @@ def populate(content, header):
                     status, description = devices.get(key, ("Unavailable", ""))
                     value.set_text(status)
                     detail.set_text(description)
+                    value.remove_css_class("service-active")
+                    value.remove_css_class("muted")
+                    if status == "Link Up":
+                        value.add_css_class("service-active")
+                    elif status in ("Link Down", "Not Detected", "Unavailable"):
+                        value.add_css_class("muted")
                 refresh.set_sensitive(True)
                 return False
             GLib.idle_add(done)
