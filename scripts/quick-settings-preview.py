@@ -917,7 +917,23 @@ class Panel(Gtk.Application):
                 GLib.idle_add(finish, ok)
             threading.Thread(target=worker, daemon=True).start()
         display_busy = False
+        import json as display_json
+        import os as display_os
+        import tempfile as display_tempfile
+        preference_path = Path(display_os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "violet" / "night-light-preferences.json"
         display_preferred = 4500
+        try:
+            saved_temperature = display_json.loads(preference_path.read_text()).get("temperature")
+            if type(saved_temperature) is int and 2500 <= saved_temperature <= 6400:
+                display_preferred = saved_temperature
+        except (OSError, ValueError, AttributeError):
+            pass
+        def persist_display_preference(target):
+            preference_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with display_tempfile.NamedTemporaryFile(mode="w", dir=preference_path.parent, delete=False) as file:
+                display_json.dump({"temperature": display_preferred, "enabled": target < 6500}, file)
+                temporary = file.name
+            display_os.replace(temporary, preference_path)
         display_pending = 0
         def display_visible():
             return win.get_visible() and stack.get_visible_child_name() == "details" and detail_title.get_text() == "Display"
@@ -937,8 +953,14 @@ class Panel(Gtk.Application):
                 display_busy = False
                 if ok and target < 6500:
                     display_preferred = target
+                message = "" if ok else "Night Light Update Failed"
+                if ok:
+                    try:
+                        persist_display_preference(target)
+                    except OSError:
+                        message = "Preference Save Failed"
                 if display_visible():
-                    open_details(None, "Display", message="" if ok else "Night Light Update Failed")
+                    open_details(None, "Display", message=message)
                 return False
             def worker():
                 result = command("hyprctl", "hyprsunset", "temperature", str(target))
