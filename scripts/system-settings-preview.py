@@ -29,6 +29,23 @@ window.violet-settings { background: #1c1d25; color: #e5e7eb; font-family: Inter
 .violet-settings searchentry:focus-within { border-color: #8066ad; box-shadow: none; outline: none; }
 .violet-settings searchentry text { color: #e5e7eb; }
 .violet-settings searchentry text placeholder { color: #a9aab5; }
+.violet-settings .sidebar entry,
+.violet-settings .sidebar searchentry entry {
+    background: #292a32;
+    color: #e5e7eb;
+    border: 1px solid #45434f;
+    border-radius: 7px;
+    outline: none;
+    box-shadow: none;
+}
+.violet-settings .sidebar entry:focus,
+.violet-settings .sidebar entry:focus-within,
+.violet-settings .sidebar searchentry entry:focus-within {
+    border-color: #8066ad;
+    outline: none;
+    box-shadow: none;
+}
+
 
 .violet-settings list { background: transparent; color: #e5e7eb; }
 .violet-settings row { border-radius: 7px; margin: 2px 0; padding: 9px; }
