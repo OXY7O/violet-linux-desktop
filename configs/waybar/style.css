@@ -1,0 +1,8 @@
+* { font-family: Inter, sans-serif; font-size: 12px; min-height: 0; }
+window#waybar { background: #1c1d25; color: #e5e7eb; border-radius: 6px; }
+#custom-brand { color: #a78bfa; font-weight: bold; padding: 0 10px; }
+#workspaces button { color: #e5e7eb; background: #262731; border: none; border-radius: 4px; padding: 0 7px; margin: 4px 2px; box-shadow: none; text-shadow: none; }
+#workspaces button.active { background: #8b5cf6; color: #ffffff; }
+#workspaces button.urgent { background: #b45309; }
+#window, #cpu, #memory, #network, #tray, #clock { padding: 0 7px; }
+#network.disconnected { color: #fca5a5; }

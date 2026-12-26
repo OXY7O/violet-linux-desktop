@@ -200,3 +200,19 @@ sudo pacman -Syu --needed waybar hyprpaper fuzzel mako thunar hyprpolkitagent tt
 ```
 
 Review transaction before confirmation; stop for unexpected removals or kernel upgrades requiring a fresh paired checkpoint. Proposed visual baseline: top Waybar, 32 px height, opaque dark surface, violet active workspace, Inter UI font, JetBrains Mono Nerd terminal font, Papirus Dark icons, no dock or heavy effects. Installation and configuration remain pending. No raw runtime identifiers published.
+
+## Waybar foundation
+
+Inter package discovery passed (inter-font). Both graphical-session.target and hyprland-session.target were active. The reviewed 46-package transaction listed no kernel upgrade; completion remains pending. Install inter-font with a full upgrade after the desktop transaction completes. Waybar configuration and CSS are tracked under configs/waybar. Validate JSON and preview manually before adding autostart. Existing user files must not be overwritten. Run from the ordinary-user SSH session with the live user manager environment.
+
+```bash
+sudo pacman -Syu --needed inter-font
+cd "$HOME/violet-linux-desktop"
+git pull --ff-only
+python -m json.tool configs/waybar/config.jsonc >/dev/null
+( set -eu; test ! -e "$HOME/.config/waybar/config.jsonc"; test ! -e "$HOME/.config/waybar/style.css"; install -Dm644 configs/waybar/config.jsonc "$HOME/.config/waybar/config.jsonc"; install -Dm644 configs/waybar/style.css "$HOME/.config/waybar/style.css" )
+systemd-run --user --unit=oxy7-waybar-preview --collect waybar -c "$HOME/.config/waybar/config.jsonc" -s "$HOME/.config/waybar/style.css"
+ journalctl --user -u oxy7-waybar-preview -n 40 --no-pager
+```
+
+Stop preview with systemctl --user stop oxy7-waybar-preview. No persistent startup or VNC lifecycle change yet. Runtime rendering and module compatibility require visual QA.
