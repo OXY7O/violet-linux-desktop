@@ -1,0 +1,3 @@
+# Desktop session management
+
+Phase 05 persistent deployment reported PASS, functional QA 8/8, system package integrity zero altered files and zero failed system units. Lock decoration deferred. Phase 06 begins with read-only discovery. Prefer native systemd user units tied to the Hyprland graphical session; avoid duplicate compositor autostart and service launch. WayVNC remains optional, loopback-only, and manual until explicitly qualified. Do not enable lingering. Review session targets, environment, installed units and existing processes before changes. Run `bash scripts/discover-desktop-session.sh`. Do not publish raw local output.
