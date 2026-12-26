@@ -966,9 +966,9 @@ class Panel(Gtk.Application):
             icon.set_pixel_size(18)
             tint_icon(icon, "#ffffff")
             mode_row.append(icon)
-            mode = Gtk.DropDown.new_from_strings(["Manual", "Custom Schedule"])
+            mode = Gtk.DropDown.new_from_strings(["Manual", "Custom Schedule", "Sunset to Sunrise"])
             mode.set_hexpand(True)
-            mode.set_selected(1 if config.get("mode") == "custom" else 0)
+            mode.set_selected({"custom": 1, "solar": 2}.get(config.get("mode"), 0))
             mode_row.append(mode)
             panel.append(mode_row)
             times = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
@@ -997,7 +997,28 @@ class Panel(Gtk.Application):
                 times.append(row)
             panel.append(times)
             times.set_visible(mode.get_selected() == 1)
-            mode.connect("notify::selected", lambda *_: times.set_visible(mode.get_selected() == 1))
+            location = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            coordinates = {}
+            for key, title in (("latitude", "Latitude"), ("longitude", "Longitude")):
+                location.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
+                row = Gtk.Box(spacing=8)
+                row.append(Gtk.Label(label=title, xalign=0, hexpand=True))
+                entry = Gtk.Entry()
+                entry.add_css_class("auth-password")
+                entry.set_width_chars(9)
+                entry.set_max_width_chars(10)
+                entry.set_alignment(0.5)
+                entry.set_text(str(config.get(key, "")))
+                entry.set_placeholder_text("Degrees")
+                coordinates[key] = entry
+                row.append(entry)
+                location.append(row)
+            panel.append(location)
+            location.set_visible(mode.get_selected() == 2)
+            def mode_changed(*_):
+                times.set_visible(mode.get_selected() == 1)
+                location.set_visible(mode.get_selected() == 2)
+            mode.connect("notify::selected", mode_changed)
             status = Gtk.Label(label="", xalign=0, wrap=True)
             status.add_css_class("muted")
             status.set_visible(False)
@@ -1014,8 +1035,18 @@ class Panel(Gtk.Application):
                     status.set_text("Enter Different Valid Times (HH:MM)")
                     status.set_visible(True)
                     return
-                data = {"mode": "custom" if custom else "manual", "start": start, "end": end,
+                data = {"mode": ("manual", "custom", "solar")[mode.get_selected()], "start": start, "end": end,
                         "temperature": display_preferred}
+                if mode.get_selected() == 2:
+                    try:
+                        lat, lon = (float(coordinates[k].get_text()) for k in ("latitude", "longitude"))
+                        if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                            raise ValueError("Invalid coordinates")
+                        data.update(latitude=lat, longitude=lon)
+                    except ValueError:
+                        status.set_text("Enter Valid Coordinates")
+                        status.set_visible(True)
+                        return
                 try:
                     config_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                     with tempfile.NamedTemporaryFile(mode="w", dir=config_path.parent, delete=False) as file:
