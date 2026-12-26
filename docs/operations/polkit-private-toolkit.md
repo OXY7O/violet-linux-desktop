@@ -1,0 +1,3 @@
+# Private toolkit experiment
+
+V6 visual status accepted by operator. Build a private Hyprtoolkit pinned to 954ad520a378e50827e342ca25c7b5230cfe40e4. No system install. First experiment increases textbox margin and eye hit area, uses explicit Nerd Font glyph and size, and selects bright text for accent buttons. SVG eye and lock icon are not implemented yet. Native input and toggle callbacks remain unchanged. Build only; do not load the library until ABI, input geometry, masking and contrast are reviewed. White text on the existing violet may not meet WCAG AA for normal text; evaluate a darker accent. Run `bash scripts/build-polkit-private-toolkit.sh`. Missing dependencies are a stop, not permission to upgrade automatically.
