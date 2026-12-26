@@ -187,3 +187,16 @@ hyprctl -i 0 clients
 ```
 
 Read-only discovery; do not publish raw environment or client output. No package installation or persistent remote service in this step.
+
+## Desktop component preflight
+
+Eight proposed packages were available from official extra; ttf-inter was not found. Discover the official Inter package before installation. Live VNC TCP connection and native Wayland Kitty window were confirmed. The user manager contains Wayland and Hyprland session variables; graphical-session.target lifecycle remains unverified. Do not enable a persistent VNC service yet.
+
+```bash
+pacman -Ss '^inter-font$|^otf-inter$|^ttf-inter$'
+systemctl --user is-active graphical-session.target
+systemctl --user list-units --type=target
+sudo pacman -Syu --needed waybar hyprpaper fuzzel mako thunar hyprpolkitagent ttf-jetbrains-mono-nerd papirus-icon-theme
+```
+
+Review transaction before confirmation; stop for unexpected removals or kernel upgrades requiring a fresh paired checkpoint. Proposed visual baseline: top Waybar, 32 px height, opaque dark surface, violet active workspace, Inter UI font, JetBrains Mono Nerd terminal font, Papirus Dark icons, no dock or heavy effects. Installation and configuration remain pending. No raw runtime identifiers published.
