@@ -27,3 +27,7 @@ Top bar v2 screenshot reviewed positively for layout and default state; hover re
 ## Layer shell positioning remediation
 
 Operator screenshot shows live data rendering but a tiled xdg window instead of the intended overlay. Candidate remediation preloads GTK4 layer shell before Python/GI initialization, explicitly selects Wayland, checks protocol support before creating the window and sets a distinct namespace. Runtime verification pending; exact initialization failure not yet proven. No compositor window-rule workaround or network changes.
+
+## Quick Settings preview v2 visual refinement
+
+Operator screenshot confirms compact top-right overlay and live status rendering after preload remediation. Layer namespace readback remains pending. Reduce top margin from 46 to 8 logical pixels to account for observed Waybar gap; exact geometry to verify. Highlight powered Bluetooth, normalize tile icon size and remove progress bar theme borders. Battery icon is a generic full-battery preview glyph, not dynamic yet. No controls or persistent deployment added.

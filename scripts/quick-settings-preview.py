@@ -30,7 +30,7 @@ class Panel(Gtk.Application):
         Layer.set_layer(win, Layer.Layer.OVERLAY)
         Layer.set_anchor(win, Layer.Edge.TOP, True)
         Layer.set_anchor(win, Layer.Edge.RIGHT, True)
-        Layer.set_margin(win, Layer.Edge.TOP, 46)
+        Layer.set_margin(win, Layer.Edge.TOP, 8)
         Layer.set_margin(win, Layer.Edge.RIGHT, 8)
         Layer.set_keyboard_mode(win, Layer.KeyboardMode.ON_DEMAND)
         win.set_default_size(310, -1)
@@ -53,10 +53,11 @@ class Panel(Gtk.Application):
         grid = Gtk.Grid(column_spacing=8, row_spacing=8, column_homogeneous=True)
         box.append(grid)
         labels = {}
-        for i, (name, icon) in enumerate([("Wi-Fi","network-wireless-symbolic"),("Bluetooth","bluetooth-symbolic"),("Ethernet","network-wired-symbolic"),("Battery","battery-symbolic")]):
+        for i, (name, icon) in enumerate([("Wi-Fi","network-wireless-symbolic"),("Bluetooth","bluetooth-symbolic"),("Ethernet","network-wired-symbolic"),("Battery","battery-full-symbolic")]):
             tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
             tile.add_css_class("tile")
             image = Gtk.Image.new_from_icon_name(icon)
+            image.set_pixel_size(18)
             image.set_halign(Gtk.Align.START)
             tile.append(image)
             tile.append(Gtk.Label(label=name, xalign=0))
@@ -90,6 +91,8 @@ class Panel(Gtk.Application):
                 (tile.add_css_class if active else tile.remove_css_class)("active")
             bt=command("bluetoothctl","show")
             labels["Bluetooth"][1].set_text("Enabled" if "Powered: yes" in bt else "Disabled" if "Powered: no" in bt else "Unavailable")
+            bt_tile = labels["Bluetooth"][0]
+            (bt_tile.add_css_class if "Powered: yes" in bt else bt_tile.remove_css_class)("active")
             batteries=list(Path("/sys/class/power_supply").glob("BAT*/capacity"))
             try:
                 battery=str(batteries[0].read_text().strip())+"%" if batteries else "Unavailable"
