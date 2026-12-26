@@ -2,6 +2,8 @@
 import os
 import platform
 import shutil
+import subprocess
+import time
 from pathlib import Path
 
 def read(path):
@@ -10,7 +12,26 @@ def read(path):
     except OSError:
         return ""
 
+def cpu_sample():
+    fields = read("/proc/stat").splitlines()[0].split()[1:9]
+    values = [int(v) for v in fields]
+    return sum(values), values[3] + values[4]
+
+def desktop_session():
+    if os.environ.get("XDG_CURRENT_DESKTOP"):
+        return os.environ["XDG_CURRENT_DESKTOP"]
+    try:
+        result = subprocess.check_output(["systemctl", "--user", "show-environment"], text=True, timeout=2)
+        return next((line.partition("=")[2] for line in result.splitlines() if line.startswith("XDG_CURRENT_DESKTOP=")), "Unavailable")
+    except (OSError, subprocess.SubprocessError):
+        return "Unavailable"
+
 def snapshot():
+    first = cpu_sample()
+    time.sleep(0.25)
+    second = cpu_sample()
+    delta = second[0] - first[0]
+    cpu_usage = max(0, min(1, 1 - (second[1] - first[1]) / delta)) if delta > 0 else None
     mem = {}
     for line in read("/proc/meminfo").splitlines():
         key, _, value = line.partition(":")
@@ -32,5 +53,8 @@ def snapshot():
         "memory": f"{(total-available)/1048576:.1f} / {total/1048576:.1f} GiB" if total and "MemAvailable" in mem else "Unavailable",
         "storage": f"{disk.used/1073741824:.1f} / {disk.total/1073741824:.1f} GiB",
         "uptime": f"{seconds//86400}d {seconds//3600%24}h {seconds//60%60}m",
-        "session": os.environ.get("XDG_CURRENT_DESKTOP") or "Unavailable",
+        "session": desktop_session(),
+        "cpu_usage": cpu_usage,
+        "memory_usage": (total-available)/total if total and "MemAvailable" in mem else None,
+        "storage_usage": disk.used/disk.total if disk.total else None,
     }
