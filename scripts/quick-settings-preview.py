@@ -77,6 +77,7 @@ class Panel(Gtk.Application):
         detail.append(detail_header)
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_overlay_scrolling(False)
         scroll.set_min_content_height(220)
         scroll.set_max_content_height(280)
         scroll.set_propagate_natural_height(True)
@@ -182,16 +183,24 @@ class Panel(Gtk.Application):
                 generation = detail_generation
                 wifi_refresh_button.set_sensitive(False)
                 clear_details()
-                section("Connect to " + name)
+                wifi_refresh_button.set_visible(False)
+                scroll.get_vadjustment().set_value(0)
+                network_title = Gtk.Label(label=name, xalign=0, wrap=True, max_width_chars=28)
+                network_title.add_css_class("auth-title")
+                detail_body.append(network_title)
+                section("Secured network · Password required")
                 section("Password")
                 entry = Gtk.PasswordEntry(show_peek_icon=True)
                 entry.set_hexpand(True)
+                entry.add_css_class("auth-password")
                 detail_body.append(entry)
                 auto = Gtk.CheckButton(label="Connect automatically", active=True)
+                auto.add_css_class("auth-auto")
                 detail_body.append(auto)
                 section("Changing Wi-Fi may interrupt SSH or remote desktop.")
                 status = Gtk.Label(xalign=0, wrap=True, max_width_chars=30)
                 status.add_css_class("muted")
+                status.set_visible(False)
                 detail_body.append(status)
                 def clear_secret(*_):
                     entry.set_text("")
@@ -203,6 +212,7 @@ class Panel(Gtk.Application):
                     if not (8 <= len(password.encode("utf-8")) <= 63 or
                             (key_mgmt == "wpa-psk" and len(password) == 64 and all(c in "0123456789abcdefABCDEF" for c in password))):
                         status.set_text("Enter a valid Wi-Fi password (8–63 bytes).")
+                        status.set_visible(True)
                         return
                     connection = NM.SimpleConnection.new()
                     general = NM.SettingConnection.new()
@@ -256,8 +266,17 @@ class Panel(Gtk.Application):
                     except (GLib.Error, TypeError):
                         finish(False)
                 entry.connect("activate", submit)
-                action("Connect", submit)
-                action("Cancel", lambda *_: (clear_secret(), wifi_details()))
+                actions = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+                cancel = Gtk.Button(label="Cancel")
+                cancel.add_css_class("auth-action")
+                cancel.connect("clicked", lambda *_: (clear_secret(), wifi_details()))
+                actions.append(cancel)
+                connect = Gtk.Button(label="Connect")
+                connect.add_css_class("auth-action")
+                connect.add_css_class("auth-primary")
+                connect.connect("clicked", submit)
+                actions.append(connect)
+                detail_body.append(actions)
                 entry.grab_focus()
             def show(error=False):
                 if not current():
