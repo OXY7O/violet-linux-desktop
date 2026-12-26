@@ -143,3 +143,23 @@ The baseline has no automatic cleanup algorithm and must be reviewed manually fo
 )
 ```
 Stop on failure and reconcile only the test directory and identified test snapshot before retrying. Never delete the baseline as test cleanup. This verifies file-level recovery only, not bootable root rollback. Retention readback, baseline creation and recovery test remain pending operator evidence. Separate boot artifact recovery, external backup and automation remain pending.
+
+## Baseline and file recovery acceptance
+
+Retention configuration readback matched the proposed policy. The first important baseline snapshot was created without a cleanup algorithm. Isolated file recovery and test cleanup both returned PASS; Btrfs device error counters remained zero. Full root rollback and mount persistence remain untested.
+
+## Paired boot recovery checkpoint design
+
+The separate VFAT boot filesystem is not included in root snapshots. Restoring root alone after a kernel update may mismatch kernel images and modules. Propose a paired checkpoint containing a root snapshot, matching boot archive, package manifest and SHA-256 checksums. Before pairing the existing baseline, stop package changes and assess consistency:
+
+```bash
+sudo btrfs property get -ts /.snapshots/1/snapshot ro
+sudo diff -qr /.snapshots/1/snapshot/var/lib/pacman/local /var/lib/pacman/local && echo PACKAGE_DATABASE_MATCH=PASS
+sudo diff -qr /.snapshots/1/snapshot/usr/lib/modules /usr/lib/modules && echo KERNEL_MODULES_MATCH=PASS
+findmnt /boot
+sudo du -sh /boot
+ls -lh /boot/vmlinuz* /boot/initramfs* /boot/intel-ucode.img
+sudo grub-script-check /boot/grub/grub.cfg && echo GRUB_SYNTAX=PASS
+```
+
+Snapshot number 1 is the observed initial baseline; verify the description before using it on another installation. These comparisons are necessary checks, not proof of historical boot artifact identity. If consistency cannot be established, create a fresh coordinated checkpoint while package and boot changes are quiescent. Archive creation, checksum verification, recovery rehearsal, external backup and package snapshot automation remain pending. Do not enable automatic package snapshots yet.
