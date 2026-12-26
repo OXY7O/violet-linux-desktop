@@ -45,3 +45,7 @@ Operator accepted v4 close button appearance. Add debounced volume and brightnes
 ## Waybar integration preview
 
 Operator confirmed functional Quick Settings 7/7 PASS. Wire the temporary top bar button to the existing single-instance GTK application activation toggle; poll session bus ownership for active styling. Preview restoration attempts to close the running panel. Runtime toggle, active state and restoration pending. Repository checkout path follows existing local deployment convention. Outside-click dismissal and lock lifecycle remain pending; no network mutation or permanent deployment.
+
+## Responsiveness investigation
+
+Operator reports perceptible hover/click/open delay. Disable CSS transition on Quick Settings indicator for isolated comparison. Measure cold activation and initial refresh before introducing resident lifecycle. Bus ownership polling is not a visibility event; production should use explicit visibility state and a resident session-scoped process with lock/logout cleanup. Target warm activation under 150 ms, not yet measured. No permanent deployment.

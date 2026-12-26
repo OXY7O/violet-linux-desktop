@@ -16,3 +16,5 @@ window#waybar > box { background: #1c1d25; border-radius: 6px; border: none; box
 tooltip { background: #1c1d25; border: 1px solid #383943; border-radius: 6px; }
 tooltip label { color: #e5e7eb; font-family: Inter, sans-serif; padding: 4px; }
 #clock.date { color: #e5e7eb; font-weight: 500; }
+
+#custom-quick-preview { transition: none; }
