@@ -837,6 +837,56 @@ class Panel(Gtk.Application):
         audio_device_busy = False
         def audio_details_visible():
             return win.get_visible() and stack.get_visible_child_name() == "details" and detail_title.get_text() == "Audio"
+        def microphone_slider(target, value):
+            row = Gtk.Box(spacing=10)
+            image = Gtk.Image.new_from_icon_name("audio-input-microphone-symbolic")
+            image.set_pixel_size(18)
+            row.append(image)
+            scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 0, 100, 1)
+            scale.set_hexpand(True)
+            scale.set_draw_value(False)
+            scale.set_value(value)
+            scale.update_property([Gtk.AccessibleProperty.LABEL], ["Microphone Volume"])
+            row.append(scale)
+            label = Gtk.Label(label=f"{value:.0f}%")
+            label.set_width_chars(5)
+            label.set_xalign(1)
+            row.append(label)
+            detail_body.append(row)
+            pending_id = 0
+            def apply():
+                nonlocal pending_id, audio_device_busy
+                pending_id = 0
+                if not audio_details_visible() or scale.get_parent() is None or row.get_parent() is None:
+                    return False
+                if audio_device_busy:
+                    return False
+                audio_device_busy = True
+                requested = round(scale.get_value())
+                scale.set_sensitive(False)
+                def finish(ok):
+                    nonlocal audio_device_busy
+                    audio_device_busy = False
+                    if audio_details_visible():
+                        open_details(None, "Audio", quiet=True, message="" if ok else "Microphone Update Failed")
+                    return False
+                def worker():
+                    try:
+                        subprocess.run(("pactl", "set-source-volume", target, f"{requested}%"),
+                                       check=True, timeout=5, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        ok = True
+                    except (OSError, subprocess.SubprocessError):
+                        ok = False
+                    GLib.idle_add(finish, ok)
+                threading.Thread(target=worker, daemon=True).start()
+                return False
+            def changed(widget):
+                nonlocal pending_id
+                label.set_text(f"{widget.get_value():.0f}%")
+                if pending_id:
+                    GLib.source_remove(pending_id)
+                pending_id = GLib.timeout_add(250, apply)
+            scale.connect("value-changed", changed)
         def audio_device_action(kind, target, mute=False):
             nonlocal audio_device_busy
             if audio_device_busy or not audio_details_visible():
@@ -904,7 +954,10 @@ class Panel(Gtk.Application):
                 for heading, rows in groups:
                     section(heading)
                     for row in rows:
-                        card(*row)
+                        if name == "Audio" and row[0] == "__microphone_volume__":
+                            microphone_slider(row[1], row[2])
+                        else:
+                            card(*row)
                 if quiet:
                     GLib.idle_add(lambda: (scroll.get_vadjustment().set_value(position), False)[1])
                 return False
@@ -975,6 +1028,12 @@ class Panel(Gtk.Application):
                                              ("Unmute" if muted else "Mute") if active and kind == "source" else None if active else "Select",
                                              lambda _, k=kind, t=target, m=active and kind == "source": audio_device_action(k, t, m),
                                              "#f87171" if muted else "#a78bfa" if active else None))
+                                if kind == "source" and active:
+                                    channels = device.get("volume", {})
+                                    values = [float(ch["value"]) / 65536 * 100 for ch in channels.values()
+                                              if isinstance(ch, dict) and isinstance(ch.get("value"), (int, float))]
+                                    if values:
+                                        rows.append(("__microphone_volume__", target, max(0, min(100, sum(values) / len(values)))))
                             groups.append((heading, rows or [("No Devices Available", "Check Audio Connection", icon)]))
                     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):
                         groups.append(("Audio", [("Audio Service Unavailable", "PipeWire PulseAudio Interface Required", "dialog-information-symbolic")]))
