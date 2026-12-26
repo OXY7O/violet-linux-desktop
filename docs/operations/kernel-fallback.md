@@ -113,3 +113,17 @@ sudo grub-editenv /boot/grub/grubenv list
 ```
 
 Confirm the running kernel is LTS, network reconnects without manual intervention, and storage, swap and SSH remain functional. Review results before the second reboot. Both runtime boot tests remain pending.
+
+## LTS runtime acceptance
+
+LTS kernel boot: PASS. Legacy BIOS, zero failed systemd units, active NetworkManager and sshd, successful internet ping, writable compressed Btrfs root, zero Btrfs device error counters, active ZRAM swap, i915 kernel driver binding and effective SSH root/password restrictions were observed. The one-time GRUB selection was consumed (next_entry empty). Mesa acceleration has not been tested. Independent client authentication method and unattended Wi-Fi reconnection were not explicitly evidenced in this output.
+
+## Primary default boot qualification
+
+With local console access available, reboot normally without manually selecting a menu entry:
+
+```bash
+sudo reboot
+```
+
+Reconnect using the enrolled key and repeat the runtime checks in the LTS qualification procedure, including effective SSH settings and GRUB environment. Verify that the running kernel is the installed rolling kernel rather than LTS. Confirm Wi-Fi reconnected without manual intervention and repeat the password-only rejection test. Primary default boot and final acceptance remain pending.
