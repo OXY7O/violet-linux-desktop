@@ -34,7 +34,7 @@ button.audio-toggle:hover { background: #30313b; }
 button.audio-toggle:focus-visible { outline: 1px solid #a78bfa; outline-offset: -2px; }
 
 .split-tile { background: #292a32; border-radius: 8px; }
-.split-tile:has(.active) { background: #392b53; }
+.split-tile.active { background: #392b53; }
 .split-tile .split-main { border-radius: 8px 0 0 8px; }
 button.split-more { min-width: 28px; padding: 0; margin: 0; border-radius: 0 8px 8px 0; background: transparent; }
 button.split-more:hover { background: #383943; }
