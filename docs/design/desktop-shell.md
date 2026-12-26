@@ -1,0 +1,13 @@
+# OXY7 Violet Desktop Shell
+
+## Design direction
+
+Operator approved native panel architecture and requested familiar macOS/GNOME-style top navigation. Proposed layout: OXY7 system menu and seven workspaces on left, date/calendar in center, tray and connectivity/audio/battery/Quick Settings and clock on right. Keep Inter, Lucide, Title Case, neutral charcoal and Violet accent. Moving CPU/RAM to a system monitor is a proposal, not an accepted removal.
+
+## Quick Settings
+
+GTK4/libnm candidate, optional layer-shell integration. Wi-Fi detail panel, Bluetooth, audio, brightness, battery and power settings. Night Light and power profile controls are future capabilities, not implemented. Use native services and authorization; no custom privileged backend, no credential logging, no policy weakening. Build read-only preview first; preserve existing Waybar and SSH connectivity. Secret agent and keyring lifecycle require separate design and testing. Verify layer-shell protocol from graphical session, not SSH defaults.
+
+## Acceptance
+
+Visual review before persistent deployment; keyboard navigation, Escape, focus, single instance, scaling, resource usage, native authorization, secret handling and recovery. No network mutation during preview.

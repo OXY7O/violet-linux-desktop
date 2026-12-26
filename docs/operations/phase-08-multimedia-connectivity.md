@@ -63,3 +63,7 @@ Operator confirmed 10/10 integration checks PASS, including actual values, mute 
 ## Network baseline discovery
 
 Operator confirmed Title Case deployment accepted. NetworkManager enabled and active, Wi-Fi connected with full connectivity, radio enabled, wpa_supplicant installed, zero failed system and user units. Ethernet unavailable and not functionally tested. Waybar has basic network status without connection UI. libsecret installed; no keyring/secret user unit detected, which does not conclusively establish Secret Service availability. Preserve current connection and profiles. Candidate GTK4/libnm panel requires dependency and authorization discovery; no network mutations or new packages authorized by this record. VPN qualification remains separate.
+
+## Native desktop panel discovery
+
+GTK4, libadwaita and libnm installed; GTK4 layer shell and Python GObject available in package metadata. SSH-context NetworkManager permissions include auth/no; graphical-session permissions remain unverified. No active Secret Service observed. Layer-shell discovery from SSH returned no output, inconclusive without explicit graphical display. Operator approved native panel direction and familiar desktop top navigation. Read-only prototype first; no package installation or network changes yet.
