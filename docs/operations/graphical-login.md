@@ -1,0 +1,3 @@
+# Graphical login preview
+
+Clean startup configuration and managed WayVNC runtime reported PASS; next-login persistence pending. ReGreet supports native TOML and CSS. Preview in demo mode inside the existing Hyprland session using scripts/preview-regreet.sh. Demo is not real authentication; do not enter real credentials. No greetd activation, PAM changes or autologin. Candidate uses Cage with VT switching and native session selection. Initial CSS is provisional until visual QA; official branding artwork and background integration pending. Actual greeter seat, session launch, logout and recovery require local testing.
