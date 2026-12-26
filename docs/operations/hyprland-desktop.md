@@ -80,3 +80,18 @@ systemctl is-active NetworkManager sshd
 ```
 
 Initial design: preferred display mode, scale 1, dwindle layout, 2 px border, violet accent, dark background, no blur, shadows or animations, Kitty terminal and manual local TTY launch. Validate configuration syntax against the installed version. No display manager or permission changes. Local input, display, renderer and compositor acceptance remain pending. Do not publish raw runtime output or personal identifiers.
+
+## Native Lua configuration discovery
+
+Installed Hyprland exposes a native Lua example at /usr/share/hypr/hyprland.lua, API metadata at /usr/share/hypr/stubs/hl.meta.lua and the --verify-config CLI option. No existing user configuration was observed. Local getty and remote access services were active. Retain the existing boot target. Use native Lua as the proposed configuration baseline rather than legacy syntax.
+
+```bash
+cat /usr/share/hypr/hyprland.lua
+ls -lh /usr/share/hypr/stubs/hl.meta.lua
+command -v start-hyprland || true
+command -v luac || true
+Hyprland --verify-config --config /usr/share/hypr/hyprland.lua
+echo "CONFIG_VERIFY_EXIT=$?"
+```
+
+Inspect the actual example before authoring portable configs/hypr/hyprland.lua and optional modules. Proposed visual defaults: dwindle, inner gaps 5, outer gaps 10, border 2, rounding 6, scale 1, seven workspaces, no blur, shadows or animations. Validate syntax before local launch. No personal identifiers or device-specific selectors in public configuration. Runtime compatibility and default configuration validation remain pending.
