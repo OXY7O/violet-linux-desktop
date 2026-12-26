@@ -1,3 +1,7 @@
+# Superseded candidate
+
+Nautilus was selected instead of Dolphin. No Dolphin installation was reported. See [Nautilus evaluation](nautilus-evaluation.md).
+
 # Dolphin candidate evaluation
 
 Thunar visual acceptance was rejected (1/10). Evaluate Dolphin with Qt6 and Breeze, without installing the Plasma desktop. Retain Thunar and existing default associations until acceptance. Hybrid window management remains the target, not a verified capability. Qt Wayland client decorations and minimize/restore behavior require separate testing; do not assume Dolphin provides them under Hyprland.
