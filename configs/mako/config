@@ -8,9 +8,9 @@ width=320
 padding=12
 icons=1
 max-icon-size=24
-icon-path=/usr/share/icons/Papirus-Dark
+icon-path=@OXY7_ICON_ROOT@:/usr/share/icons/Papirus-Dark
 margin=4,0
 default-timeout=5000
 anchor=top-right
 
-outer-margin=16,24
+outer-margin=16,8

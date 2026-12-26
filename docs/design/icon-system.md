@@ -49,3 +49,7 @@ Mako automatic icon lookup remains pending; explicit SVG notification paths are 
 ## Compact visual refinement
 
 Initial screenshot confirmed custom launcher and explicit notification icons. Launcher rows were oversized; reduce font and line height, and reduce notification icon size and separate outer margin from per-item margin. Actual rendered icon dimensions depend on Fuzzel scaling and must be visually checked. Keep SVG geometry unchanged for this iteration. Back up deployed configs, validate Fuzzel, install both files, reload Mako and reopen Fuzzel. No compositor restart. GPS absolute icon and automatic notification lookup remain pending.
+
+## Precision refinement
+
+Run `bash scripts/deploy-violet-icons.sh` from the repository as the desktop user. The script validates SVG XML and Fuzzel, backs up existing files, generates local desktop overrides from installed entries, and renders the Mako icon root token to an absolute path. Application icons use a 1.75 stroke and optical inset; notification SVGs remain unchanged. Close and reopen Fuzzel. Test named icons with `notify-send -i dialog-success Success 'Named icon lookup'`. Runtime visual acceptance pending. Existing local desktop overrides are preserved except for the first Icon key. No system files changed.

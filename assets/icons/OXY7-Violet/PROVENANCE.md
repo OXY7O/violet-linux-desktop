@@ -14,3 +14,8 @@ Changes: explicit colors; warning uses triangle.svg with an added exclamation ma
 - status/dialog-warning.svg: icons/triangle.svg
 - status/dialog-error.svg: icons/circle-x.svg
 - status/dialog-success.svg: icons/circle-check.svg
+
+Application icons: stroke width 1.75 and expanded viewBox for optical sizing.
+- apps/oxy7-bulk-rename.svg: icons/file-pen-line.svg
+- apps/oxy7-thunar-preferences.svg: icons/settings.svg
+- apps/oxy7-gps.svg: icons/satellite.svg
