@@ -1,0 +1,3 @@
+# Nautilus primary file manager
+
+Operator reported all 11 functional checks passed, including minimize/restore, maximize/restore, drag, resize, close/reopen, file operations and thumbnails. Select Nautilus as primary file manager. Run `bash scripts/deploy-nautilus-default.sh` to deploy the canonical Super+E binding, set inode/directory association and hide existing Thunar launcher entries using user-local NoDisplay overrides. Retain Thunar packages. Verify Super+E and launcher visibility in the graphical session. Backup paths are printed; restore previous association and desktop entries if needed. No package removal.
