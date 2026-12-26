@@ -6,6 +6,7 @@ session=$(loginctl show-seat seat0 -p ActiveSession --value)
 [[ -n "$session" ]]
 [[ $(loginctl show-session "$session" -p User --value) == "$(id -u)" ]]
 [[ $(loginctl show-session "$session" -p Type --value) == wayland ]]
+export XDG_SESSION_ID="$session"
 export XDG_RUNTIME_DIR="/run/user/$(id -u)"
 export WAYLAND_DISPLAY=$(systemctl --user show-environment | sed -n 's/^WAYLAND_DISPLAY=//p')
 export HYPRLAND_INSTANCE_SIGNATURE=$(systemctl --user show-environment | sed -n 's/^HYPRLAND_INSTANCE_SIGNATURE=//p')
@@ -32,6 +33,6 @@ listener {
 EOF
 echo 'Idle test: leave physical input untouched for 65 seconds. Test ends after 180 seconds.'
 rc=0
-timeout --signal=TERM 180s hypridle --verbose --config "$work/idle.conf" || rc=$?
+systemd-run --user --wait --pipe --collect --unit=oxy7-hypridle-preview --setenv="XDG_SESSION_ID=$session" --setenv="WAYLAND_DISPLAY=$WAYLAND_DISPLAY" --setenv="HYPRLAND_INSTANCE_SIGNATURE=$HYPRLAND_INSTANCE_SIGNATURE" /usr/bin/timeout --signal=TERM 180s /usr/bin/hypridle --verbose --config "$work/idle.conf" || rc=$?
 [[ "$rc" == 0 || "$rc" == 124 || "$rc" == 130 ]]
 echo HYPRIDLE_PREVIEW_ENDED
