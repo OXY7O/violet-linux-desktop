@@ -10,4 +10,4 @@ export XDG_SESSION_ID="$session"
 : "${WAYLAND_DISPLAY:?}" "${HYPRLAND_INSTANCE_SIGNATURE:?}" "${XDG_RUNTIME_DIR:?}"
 [[ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ]]
 hyprctl monitors >/dev/null
-exec /usr/bin/hypridle --verbose
+exec /usr/bin/hypridle
