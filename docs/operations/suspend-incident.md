@@ -11,3 +11,7 @@ Automatic suspend remains blocked. No kernel, ACPI, PAM or logind changes. Futur
 The bounded preview exited with expected GNU timeout status 124 approximately one second before suspend was requested. Kernel deep suspend, user.slice freeze/thaw and resume succeeded. This strengthens the preview descendant termination hypothesis but does not prove the lock client's cgroup membership or termination signal. Current Polkit service is running with zero restarts in its current unit state; earlier crash remains open.
 
 A single isolated retest is justified after preview absence is enforced, a fresh manual lock is visually confirmed, and its PID and cgroup are recorded outside the preview unit. Compare the same PID after resume. Stop on failure; no automatic suspend or persistent idle activation yet.
+
+## Isolated retest acceptance
+
+PASS: strict preflight, fresh manual lock in the graphical session scope, deep S3 suspend/resume, identical lock PID and cgroup after resume, compositor still locked before authentication, seven visual checks, five desktop services active, zero failed system/user units. No kernel, graphics, ACPI or PAM changes. Original termination mechanism remains unproven. Automatic lock-before-sleep is a separate acceptance case.

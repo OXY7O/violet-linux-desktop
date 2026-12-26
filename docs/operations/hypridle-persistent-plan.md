@@ -1,0 +1,3 @@
+# Persistent Hypridle deployment gates
+
+Use the packaged graphical-session-bound user service, with explicit verified local Wayland session binding. Launch the lock client through the compositor so it is not a descendant of the idle daemon service. Verify installed Hypridle sleep-inhibition semantics before selecting the lock-before-sleep configuration. Approved idle intervals: 300 seconds lock, 600 seconds display off, display on at activity/resume. Do not enable automatic suspend. Keep existing lid policy unchanged. Back up user configuration and service overrides before activation. Verify service lifecycle, lock ownership, lock-before-display-off, and automatic lock-before-sleep separately. No repeated isolated manual suspend acceptance required.
