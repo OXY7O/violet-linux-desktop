@@ -1601,7 +1601,7 @@ class Panel(Gtk.Application):
         footer.connect("notify::label", lambda widget, *_: widget.set_visible(bool(widget.get_text())))
         footer.add_css_class("muted")
         controls = Gtk.Grid(column_spacing=6, column_homogeneous=True)
-        box.insert_child_after(controls, footer.get_prev_sibling())
+        box.append(controls)
         quick_buttons = {}
         quick_busy = False
         inhibitor = None
@@ -1716,7 +1716,7 @@ class Panel(Gtk.Application):
             return True
         GLib.timeout_add_seconds(3, refresh_dnd)
         session_row = Gtk.Grid(column_spacing=4, column_homogeneous=True)
-        box.insert_child_after(session_row, controls)
+        box.append(session_row)
         def session_action(name, args, confirm=True):
             def launch():
                 def finish(result):
@@ -1740,13 +1740,28 @@ class Panel(Gtk.Application):
                     launch()
             dialog.connect("response", response)
             dialog.present()
-        for index, (name, icon, args, confirm) in enumerate((
-            ("Lock", "system-lock-screen-symbolic", ("hyprlock",), False),
-            ("Suspend", "weather-clear-night-symbolic", ("systemctl", "suspend"), True),
-            ("Logout", "system-log-out-symbolic", ("hyprctl", "dispatch", "exit"), True),
-            ("Restart", "system-reboot-symbolic", ("systemctl", "reboot"), True),
-            ("Shutdown", "system-shutdown-symbolic", ("systemctl", "poweroff"), True))):
-            session_row.attach(quick_button(name, icon, lambda *_, n=name, a=args, c=confirm: session_action(n, a, c)), index, 0, 1, 1)
+        session_row.attach(quick_button("Lock", "system-lock-screen-symbolic",
+            lambda *_: session_action("Lock", ("hyprlock",), False)), 0, 0, 1, 1)
+        power = Gtk.MenuButton()
+        power.add_css_class("tile")
+        power.set_label("Power")
+        popover = Gtk.Popover()
+        actions = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        for name, args in (
+            ("Suspend", ("systemctl", "suspend")),
+            ("Logout", ("hyprctl", "dispatch", "exit")),
+            ("Restart", ("systemctl", "reboot")),
+            ("Shutdown", ("systemctl", "poweroff"))):
+            button = Gtk.Button(label=name)
+            def activate(*_, n=name, a=args):
+                popover.popdown()
+                session_action(n, a)
+            button.connect("clicked", activate)
+            actions.append(button)
+        popover.set_child(actions)
+        power.set_popover(popover)
+        session_row.attach(power, 1, 0, 1, 1)
+
         def render_audio(output):
             nonlocal audio_muted
             try:
