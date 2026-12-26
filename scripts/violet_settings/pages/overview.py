@@ -53,14 +53,32 @@ def populate(content, header):
     title.add_css_class("section-title")
     services.append(title)
     service_labels = {}
-    for name, _, _ in SERVICES:
-        row = Gtk.Box(spacing=12)
-        row.append(Gtk.Label(label=name, xalign=0))
+    grid = Gtk.FlowBox()
+    grid.set_selection_mode(Gtk.SelectionMode.NONE)
+    grid.set_homogeneous(True)
+    grid.set_min_children_per_line(1)
+    grid.set_max_children_per_line(2)
+    grid.set_column_spacing(10)
+    grid.set_row_spacing(10)
+    icons = ("network-wired-symbolic", "bluetooth-symbolic", "audio-volume-high-symbolic",
+             "battery-symbolic", "system-run-symbolic", "preferences-system-notifications-symbolic",
+             "alarm-symbolic", "weather-clear-symbolic", "view-list-symbolic")
+    for (name, _, _), icon in zip(SERVICES, icons):
+        row = Gtk.Box(spacing=10)
+        row.add_css_class("service-tile")
+        row.set_size_request(250, -1)
+        image = Gtk.Image.new_from_icon_name(icon)
+        image.set_pixel_size(18)
+        row.append(image)
+        label = Gtk.Label(label=name, xalign=0, wrap=True)
+        label.set_hexpand(True)
+        row.append(label)
         value = Gtk.Label(label="Loading…", xalign=1)
-        value.set_hexpand(True)
+        value.add_css_class("service-status")
         row.append(value)
-        services.append(row)
+        grid.append(row)
         service_labels[name] = value
+    services.append(grid)
     content.append(services)
     busy = False
     timer = 0
