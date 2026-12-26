@@ -35,3 +35,5 @@ Operator screenshot confirms compact top-right overlay and live status rendering
 ## Close button refinement
 
 Combined preview screenshot shows compact panel with corrected spacing and active states. Operator reports close glyph insufficiently visible. Replace text glyph with native 16px symbolic icon, minimum 28px target, neutral hover, keyboard focus outline and accessible label. Runtime acceptance pending.
+
+Close button v3 visual rejected by operator: insufficient differentiation. Increase symbolic icon to 22px, explicit 32px target and permanent neutral background with Violet hover. Runtime review pending.

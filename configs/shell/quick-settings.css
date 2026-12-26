@@ -13,7 +13,7 @@ progressbar progress { background: #8b5cf6; border-radius: 5px; min-height: 6px;
 .tile.active image { color: #c4b5fd; }
 progressbar trough, progressbar progress { border: none; box-shadow: none; background-image: none; }
 
-button.panel-close { min-width: 28px; min-height: 28px; padding: 0; color: #e5e7eb; background: transparent; border-radius: 5px; }
-button.panel-close:hover { background: #30313b; }
+button.panel-close { min-width: 32px; min-height: 32px; padding: 0; color: #ffffff; background: #30313b; border-radius: 6px; }
+button.panel-close:hover { background: #49365f; }
 button.panel-close:focus-visible { outline: 1px solid #a78bfa; outline-offset: -2px; }
-button.panel-close image { color: #e5e7eb; }
+button.panel-close image { color: #ffffff; }
