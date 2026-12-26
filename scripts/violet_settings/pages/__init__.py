@@ -14,6 +14,11 @@ def build_page(name, description):
     subtitle = Gtk.Label(label=description, xalign=0, wrap=True)
     subtitle.add_css_class("muted")
     content.append(subtitle)
+    if name == "Network":
+        from .network import populate
+        populate(content, header)
+        scroll.set_child(content)
+        return scroll
     if name == "Overview":
         from .overview import populate
         populate(content, header)
