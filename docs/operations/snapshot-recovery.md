@@ -320,3 +320,33 @@ sudo btrfs device stats /
 ```
 
 Expected: both timers enabled and active, timeline service successful, a timeline snapshot present and baseline retained. Cleanup execution and reboot persistence require separate evidence. Stop on errors; do not blindly repeat cleanup. External backup and full offline boot recovery remain pending.
+
+## Scheduling and rehearsal cleanup acceptance
+
+Controlled rehearsal cleanup passed and baseline artifacts were retained. Both native timeline and cleanup timers were enabled and active. Manual invocation of the native timeline service returned success and exit status zero, producing a timeline snapshot. Baseline remained present and device error counters were zero. Cleanup timer activation was observed, but cleanup service success and actual retention deletion are not yet proven.
+
+## Persistence qualification
+
+Before reboot, inspect cleanup service result and journal and verify fstab:
+
+```bash
+systemctl show snapper-cleanup.service -p Result -p ExecMainStatus
+sudo journalctl -u snapper-cleanup.service -b -n 20 --no-pager
+sudo findmnt --verify
+```
+
+If no errors are present, perform a normal reboot. After reconnecting, verify:
+
+```bash
+uname -r
+systemctl --failed
+findmnt --mountpoint /.snapshots -o TARGET,FSTYPE,FSROOT,OPTIONS
+systemctl is-enabled snapper-timeline.timer snapper-cleanup.timer
+systemctl is-active snapper-timeline.timer snapper-cleanup.timer
+sudo snapper -c root list
+sudo btrfs property get -ts /.snapshots/1/snapshot ro
+sudo bash -c 'cd /.snapshots/recovery/baseline-1 && sha256sum -c SHA256SUMS'
+sudo btrfs device stats /
+```
+
+Expected: primary kernel, no failed units, dedicated snapshot mount, both timers enabled and active, baseline read-only, archive checksums valid and zero device errors. Persistence remains pending. Local snapshot qualification is distinct from full bootable offline recovery and external backup. Package integration remains deferred; before kernel-changing transactions use a coordinated root and boot checkpoint. Do not claim actual retention deletion without evidence.
