@@ -914,6 +914,101 @@ class Panel(Gtk.Application):
                     ok = False
                 GLib.idle_add(finish, ok)
             threading.Thread(target=worker, daemon=True).start()
+        display_busy = False
+        display_preferred = 4500
+        display_pending = 0
+        def display_visible():
+            return win.get_visible() and stack.get_visible_child_name() == "details" and detail_title.get_text() == "Display"
+        def read_temperature():
+            try:
+                value = int(command("hyprctl", "hyprsunset", "temperature"))
+                return value if 1000 <= value <= 20000 else None
+            except ValueError:
+                return None
+        def display_set(target):
+            nonlocal display_busy, display_preferred
+            if display_busy:
+                return
+            display_busy = True
+            def finish(ok):
+                nonlocal display_busy, display_preferred
+                display_busy = False
+                if ok and target < 6500:
+                    display_preferred = target
+                if display_visible():
+                    open_details(None, "Display", message="" if ok else "Night Light Update Failed")
+                return False
+            def worker():
+                result = command("hyprctl", "hyprsunset", "temperature", str(target))
+                GLib.idle_add(finish, result == "ok" and read_temperature() == target)
+            threading.Thread(target=worker, daemon=True).start()
+        def display_panel(generation, message):
+            def render(temp):
+                if generation != detail_generation or not display_visible():
+                    return False
+                clear_details()
+                scroll.set_min_content_height(0)
+                if message:
+                    section(message)
+                section("Brightness")
+                row = Gtk.Box(spacing=10)
+                row.append(Gtk.Image.new_from_icon_name("display-brightness-symbolic"))
+                source, source_label = bars["Brightness"]
+                scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 5, 100, 1)
+                scale.set_draw_value(False)
+                scale.set_hexpand(True)
+                scale.set_value(source.get_value())
+                scale.set_sensitive(source.get_sensitive())
+                label = Gtk.Label(label=source_label.get_text())
+                row.append(scale)
+                row.append(label)
+                detail_body.append(row)
+                def update(*_):
+                    if row.get_parent() is None:
+                        return False
+                    scale.handler_block(handler)
+                    scale.set_value(source.get_value())
+                    scale.handler_unblock(handler)
+                    scale.set_sensitive(source.get_sensitive())
+                    label.set_text(source_label.get_text())
+                    return True
+                handler = scale.connect("value-changed", lambda widget: source.set_value(widget.get_value()))
+                GLib.timeout_add(200, update)
+                section("Night Light")
+                if temp is None:
+                    card("Night Light", "Backend Unavailable", "weather-clear-night-symbolic")
+                    return False
+                enabled = temp < 6500
+                card("Night Light", "Enabled" if enabled else "Disabled",
+                     "weather-clear-night-symbolic", enabled, method="Disable" if enabled else "Enable",
+                     callback=lambda *_: display_set(6500 if enabled else display_preferred),
+                     icon_color="#fbbf24" if enabled else None)
+                if enabled:
+                    section("Color Temperature")
+                    row = Gtk.Box(spacing=10)
+                    slider = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 2500, 6400, 100)
+                    slider.set_draw_value(False)
+                    slider.set_hexpand(True)
+                    slider.set_value(max(2500, min(6400, temp)))
+                    value = Gtk.Label(label=f"{temp} K")
+                    row.append(slider)
+                    row.append(value)
+                    detail_body.append(row)
+                    def apply():
+                        nonlocal display_pending
+                        display_pending = 0
+                        if display_visible() and slider.get_parent() is not None and row.get_parent() is not None:
+                            display_set(int(slider.get_value()))
+                        return False
+                    def changed(widget):
+                        nonlocal display_pending
+                        value.set_text(f"{int(widget.get_value())} K")
+                        if display_pending:
+                            GLib.source_remove(display_pending)
+                        display_pending = GLib.timeout_add(350, apply)
+                    slider.connect("value-changed", changed)
+                return False
+            threading.Thread(target=lambda: GLib.idle_add(render, read_temperature()), daemon=True).start()
         def open_details(_, name, scan=False, message="", quiet=False):
             nonlocal bt_cancel, ethernet_confirm, ethernet_snapshot, power_reads, audio_detail_reads
             ethernet_confirm = False
@@ -936,6 +1031,10 @@ class Panel(Gtk.Application):
                     scroll.set_min_content_height(0)
                 section("Scanning for devices…" if scan else "Checking…")
             stack.set_visible_child_name("details")
+            if name == "Display":
+                scroll.set_min_content_height(0)
+                display_panel(generation, message)
+                return
             if name == "Bluetooth" and bt_operation:
                 clear_details()
                 section("Bluetooth operation in progress…")
@@ -1326,12 +1425,12 @@ class Panel(Gtk.Application):
             action_slot.set_size_request(32, 32)
             action_slot.set_hexpand(False)
             action_slot.set_valign(Gtk.Align.CENTER)
-            if name == "Volume":
+            if name in ("Volume", "Brightness"):
                 more = Gtk.Button(child=navigation_chevron())
                 more.add_css_class("audio-toggle")
                 more.set_size_request(32, 32)
-                more.set_tooltip_text("Audio Devices")
-                more.connect("clicked", open_details, "Audio")
+                more.set_tooltip_text("Audio Devices" if name == "Volume" else "Display Settings")
+                more.connect("clicked", open_details, "Audio" if name == "Volume" else "Display")
                 action_slot.set_center_widget(more)
             row.append(action_slot)
             box.append(row)
