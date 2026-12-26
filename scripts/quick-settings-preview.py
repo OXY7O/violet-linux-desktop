@@ -48,7 +48,62 @@ class Panel(Gtk.Application):
         Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         box.add_css_class("panel")
-        win.set_child(box)
+        stack = Gtk.Stack()
+        stack.set_transition_type(Gtk.StackTransitionType.NONE)
+        stack.add_named(box, "overview")
+        win.set_child(stack)
+        detail = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        detail.add_css_class("panel")
+        stack.add_named(detail, "details")
+        detail_header = Gtk.Box(spacing=8)
+        back = Gtk.Button.new_from_icon_name("go-previous-symbolic")
+        back.add_css_class("panel-close")
+        back.set_tooltip_text("Back")
+        back.connect("clicked", lambda *_: stack.set_visible_child_name("overview"))
+        detail_header.append(back)
+        detail_title = Gtk.Label(xalign=0, hexpand=True)
+        detail_title.add_css_class("heading")
+        detail_header.append(detail_title)
+        detail_close = Gtk.Button.new_from_icon_name("window-close-symbolic")
+        detail_close.add_css_class("panel-close")
+        detail_close.connect("clicked", lambda *_: win.hide())
+        detail_header.append(detail_close)
+        detail.append(detail_header)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_min_content_height(220)
+        scroll.set_max_content_height(280)
+        scroll.set_propagate_natural_height(True)
+        detail.append(scroll)
+        detail_body = Gtk.Label(xalign=0, yalign=0, wrap=True, selectable=True)
+        detail_body.add_css_class("tile")
+        scroll.set_child(detail_body)
+        detail_generation = 0
+        def open_details(_, name):
+            nonlocal detail_generation
+            detail_generation += 1
+            generation = detail_generation
+            detail_title.set_text(name)
+            detail_body.set_text("Checking…")
+            stack.set_visible_child_name("details")
+            def finish(output):
+                if generation == detail_generation:
+                    detail_body.set_text(output or "No information available")
+                return False
+            def worker():
+                if name == "Wi-Fi":
+                    output = command("nmcli", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "no")
+                elif name == "Bluetooth":
+                    adapter = command("bluetoothctl", "show")
+                    devices = command("bluetoothctl", "devices", "Paired")
+                    output = "\n".join(line.strip() for line in adapter.splitlines() if line.strip().startswith(("Name:", "Powered:", "Discoverable:")))
+                    output += "\n\nPaired devices\n" + (devices or "No paired devices reported")
+                else:
+                    output = command("nmcli", "-f", "GENERAL.DEVICE,GENERAL.TYPE,GENERAL.STATE,IP4.ADDRESS,IP6.ADDRESS", "device", "show")
+                    output = "\n\n".join(block for block in output.split("\n\n") if "ethernet" in block.lower())
+                GLib.idle_add(finish, output)
+            threading.Thread(target=worker, daemon=True).start()
+        win.connect("notify::visible", lambda window, *_: stack.set_visible_child_name("overview") if not window.get_visible() else None)
         header = Gtk.Box(spacing=8)
         title = Gtk.Label(label="Quick Settings", xalign=0, hexpand=True)
         title.add_css_class("heading")
@@ -83,7 +138,19 @@ class Panel(Gtk.Application):
             status = Gtk.Label(label="Checking…", xalign=0)
             status.add_css_class("muted")
             body.append(status)
-            grid.attach(tile,i%2,i//2,1,1)
+            if name != "Battery":
+                tile_row = Gtk.Box(spacing=2)
+                tile.set_hexpand(True)
+                tile_row.append(tile)
+                more = Gtk.Button.new_from_icon_name("go-next-symbolic")
+                more.set_valign(Gtk.Align.CENTER)
+                more.set_tooltip_text(f"{name} details")
+                more.update_property([Gtk.AccessibleProperty.LABEL], [f"{name} details"])
+                more.connect("clicked", open_details, name)
+                tile_row.append(more)
+                grid.attach(tile_row,i%2,i//2,1,1)
+            else:
+                grid.attach(tile,i%2,i//2,1,1)
             labels[name]=(tile,status)
         bars={}
         handlers={}
