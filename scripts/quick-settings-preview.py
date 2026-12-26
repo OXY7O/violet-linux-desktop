@@ -108,10 +108,13 @@ class Panel(Gtk.Application):
         detail_generation = 0
         bt_cancel = threading.Event()
         bt_scan_lock = threading.Lock()
+        bt_pair_cancel = None
         def leave_details():
             nonlocal detail_generation
             detail_generation += 1
             bt_cancel.set()
+            if bt_pair_cancel is not None:
+                bt_pair_cancel.cancel()
             bt_refresh.set_visible(False)
             clear_details()
             stack.set_visible_child_name("overview")
@@ -518,6 +521,9 @@ class Panel(Gtk.Application):
         bt_operation = False
         def bt_device_operation(path, method):
             nonlocal bt_operation
+            if method == "Pair":
+                bt_pair_device(path)
+                return
             if bt_operation or not bt_scan_lock.acquire(blocking=False):
                 return
             bt_operation = True
@@ -553,6 +559,96 @@ class Panel(Gtk.Application):
                 finally:
                     bt_scan_lock.release()
                     GLib.idle_add(finish, message)
+            threading.Thread(target=worker, daemon=True).start()
+        def bt_pair_device(path):
+            nonlocal bt_operation, bt_pair_cancel
+            if bt_operation or not bt_scan_lock.acquire(blocking=False):
+                return
+            bt_operation = True
+            bt_pair_cancel = Gio.Cancellable()
+            cancel = bt_pair_cancel
+            bt_refresh.set_sensitive(False)
+            clear_details()
+            section("Pairing…")
+            button = Gtk.Button(label="Cancel")
+            button.add_css_class("network-action")
+            button.set_halign(Gtk.Align.END)
+            button.connect("clicked", lambda *_: cancel.cancel())
+            detail_body.append(button)
+            agent_path = "/org/oxy7/QuickSettingsPairingAgent"
+            xml = """<node><interface name="org.bluez.Agent1">
+              <method name="Release"/>
+              <method name="Cancel"/>
+              <method name="RequestPinCode"><arg type="o" direction="in"/><arg type="s" direction="out"/></method>
+              <method name="DisplayPinCode"><arg type="o" direction="in"/><arg type="s" direction="in"/></method>
+              <method name="RequestPasskey"><arg type="o" direction="in"/><arg type="u" direction="out"/></method>
+              <method name="DisplayPasskey"><arg type="o" direction="in"/><arg type="u" direction="in"/><arg type="q" direction="in"/></method>
+              <method name="RequestConfirmation"><arg type="o" direction="in"/><arg type="u" direction="in"/></method>
+              <method name="RequestAuthorization"><arg type="o" direction="in"/></method>
+              <method name="AuthorizeService"><arg type="o" direction="in"/><arg type="s" direction="in"/></method>
+            </interface></node>"""
+            interactive = threading.Event()
+            def agent_call(connection, sender, object_path, interface, method, parameters, invocation):
+                if method in ("Release", "Cancel"):
+                    invocation.return_value(None)
+                    return
+                interactive.set()
+                invocation.return_dbus_error("org.bluez.Error.Rejected", "Interactive authentication not yet supported")
+            def finish(message):
+                nonlocal bt_operation, bt_pair_cancel
+                bt_operation = False
+                bt_pair_cancel = None
+                bt_scan_lock.release()
+                if win.get_visible() and stack.get_visible_child_name() == "details" and detail_title.get_text() == "Bluetooth":
+                    open_details(None, "Bluetooth", message=message)
+                return False
+            try:
+                bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+                info = Gio.DBusNodeInfo.new_for_xml(xml)
+                registration = bus.register_object(agent_path, info.interfaces[0], agent_call, None, None)
+                if not registration:
+                    raise RuntimeError("Agent export failed")
+            except (GLib.Error, OSError, RuntimeError):
+                finish("Pairing agent unavailable.")
+                return
+            def worker():
+                registered = False
+                started = False
+                message = "Pairing failed. Try again."
+                def call(obj, interface, method, args=None, timeout=3000, cancellable=None):
+                    return bus.call_sync("org.bluez", obj, interface, method, args, None,
+                                         Gio.DBusCallFlags.NONE, timeout, cancellable)
+                try:
+                    call("/org/bluez", "org.bluez.AgentManager1", "RegisterAgent",
+                         GLib.Variant("(os)", (agent_path, "KeyboardDisplay")))
+                    registered = True
+                    if not cancel.is_cancelled():
+                        started = True
+                        call(path, "org.bluez.Device1", "Pair", timeout=60000, cancellable=cancel)
+                        state = call(path, "org.freedesktop.DBus.Properties", "Get",
+                                     GLib.Variant("(ss)", ("org.bluez.Device1", "Paired"))).unpack()[0]
+                        message = "" if state else "Pairing state not confirmed."
+                except (GLib.Error, OSError):
+                    if interactive.is_set():
+                        message = "This device requires interactive authentication."
+                finally:
+                    if cancel.is_cancelled():
+                        message = "Pairing cancelled."
+                    if started and (cancel.is_cancelled() or message):
+                        try:
+                            call(path, "org.bluez.Device1", "CancelPairing")
+                        except GLib.Error:
+                            pass
+                    if registered:
+                        try:
+                            call("/org/bluez", "org.bluez.AgentManager1", "UnregisterAgent",
+                                 GLib.Variant("(o)", (agent_path,)))
+                        except GLib.Error:
+                            message = "Pairing agent cleanup failed. Restart preview before retry."
+                    def cleanup():
+                        bus.unregister_object(registration)
+                        return finish(message)
+                    GLib.idle_add(cleanup)
             threading.Thread(target=worker, daemon=True).start()
         def open_details(_, name, scan=False, message=""):
             nonlocal bt_cancel
@@ -654,7 +750,7 @@ class Panel(Gtk.Application):
                                 elif props.get("Paired"):
                                     paired.append((title, "Paired · Disconnected", "bluetooth-symbolic", False, path, "Connect"))
                                 else:
-                                    available.append((title, "Previously discovered", "bluetooth-symbolic"))
+                                    available.append((title, "Previously discovered", "bluetooth-symbolic", False, path, "Pair"))
                             groups = [
                                 ("Connected devices", connected or [("No connected devices", "Bluetooth enabled", "bluetooth-symbolic")]),
                                 ("Paired devices", paired or [("No paired devices to connect", "No disconnected paired devices", "bluetooth-symbolic")]),
