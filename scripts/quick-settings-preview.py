@@ -745,7 +745,7 @@ class Panel(Gtk.Application):
                         return finish(message)
                     GLib.idle_add(cleanup)
             threading.Thread(target=worker, daemon=True).start()
-        def open_details(_, name, scan=False, message=""):
+        def open_details(_, name, scan=False, message="", quiet=False):
             nonlocal bt_cancel
             bt_cancel.set()
             bt_cancel = threading.Event()
@@ -760,8 +760,9 @@ class Panel(Gtk.Application):
             detail_generation += 1
             generation = detail_generation
             detail_title.set_text(name)
-            clear_details()
-            section("Scanning for devices…" if scan else "Checking…")
+            if not quiet:
+                clear_details()
+                section("Scanning for devices…" if scan else "Checking…")
             stack.set_visible_child_name("details")
             if name == "Bluetooth" and bt_operation:
                 clear_details()
@@ -770,6 +771,7 @@ class Panel(Gtk.Application):
             def finish(groups):
                 if generation != detail_generation or stack.get_visible_child_name() != "details":
                     return False
+                position = scroll.get_vadjustment().get_value() if quiet else 0
                 clear_details()
                 bt_refresh.set_sensitive(name == "Bluetooth")
                 if message:
@@ -778,6 +780,8 @@ class Panel(Gtk.Application):
                     section(heading)
                     for row in rows:
                         card(*row)
+                if quiet:
+                    GLib.idle_add(lambda: (scroll.get_vadjustment().set_value(position), False)[1])
                 return False
             def worker():
                 groups = []
@@ -1150,10 +1154,50 @@ class Panel(Gtk.Application):
                 bars["Brightness"][1].set_text("—")
                 bars["Brightness"][0].set_sensitive(False)
             return True
+        bt_event_source = 0
+        bt_subscriptions = []
+        def bt_event(connection, sender, object_path, interface, member, parameters):
+            nonlocal bt_event_source
+            if member == "PropertiesChanged":
+                changed_interface, changed, invalidated = parameters.unpack()
+                relevant = {"org.bluez.Device1": {"Connected", "Paired", "Alias", "Name", "Icon"},
+                            "org.bluez.Adapter1": {"Powered"},
+                            "org.bluez.Battery1": {"Percentage"}}
+                if not relevant.get(changed_interface, set()).intersection(set(changed) | set(invalidated)):
+                    return
+            if bt_event_source:
+                return
+            def apply_event():
+                nonlocal bt_event_source
+                if not win.get_visible() or stack.get_visible_child_name() != "details" or detail_title.get_text() != "Bluetooth":
+                    bt_event_source = 0
+                    refresh_bt()
+                    return False
+                if bt_operation or bt_scan_lock.locked() or not bt_refresh.get_sensitive():
+                    return True
+                bt_event_source = 0
+                refresh_bt()
+                open_details(None, "Bluetooth", quiet=True)
+                return False
+            bt_event_source = GLib.timeout_add(250, apply_event)
+        try:
+            bt_bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+            for interface, member in (("org.freedesktop.DBus.Properties", "PropertiesChanged"),
+                                      ("org.freedesktop.DBus.ObjectManager", "InterfacesAdded"),
+                                      ("org.freedesktop.DBus.ObjectManager", "InterfacesRemoved")):
+                bt_subscriptions.append(bt_bus.signal_subscribe(
+                    "org.bluez", interface, member, None, None,
+                    Gio.DBusSignalFlags.NONE, bt_event))
+        except GLib.Error:
+            pass
         refresh()
         timer=GLib.timeout_add_seconds(3,refresh)
         def cleanup(*_):
             GLib.source_remove(timer)
+            if bt_event_source:
+                GLib.source_remove(bt_event_source)
+            for subscription in bt_subscriptions:
+                bt_bus.signal_unsubscribe(subscription)
             for source in pending.values():
                 GLib.source_remove(source)
             pending.clear()
