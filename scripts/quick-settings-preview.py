@@ -130,7 +130,7 @@ class Panel(Gtk.Application):
             label = Gtk.Label(label=text, xalign=0, wrap=True, max_width_chars=32)
             label.add_css_class("muted")
             detail_body.append(label)
-        def card(title, subtitle, icon, active=False, device_path=None, method=None):
+        def card(title, subtitle, icon, active=False, device_path=None, method=None, callback=None):
             row = Gtk.Box(spacing=10)
             row.add_css_class("tile")
             if active:
@@ -146,11 +146,11 @@ class Panel(Gtk.Application):
             label.add_css_class("muted")
             content.append(label)
             row.append(content)
-            if device_path and method:
+            if method and (device_path or callback):
                 button = Gtk.Button(label=method)
                 button.add_css_class("network-action")
                 button.set_valign(Gtk.Align.CENTER)
-                button.connect("clicked", lambda *_: bt_device_operation(device_path, method))
+                button.connect("clicked", callback if callback else lambda *_: bt_device_operation(device_path, method))
                 row.append(button)
             detail_body.append(row)
         wifi_operation = False
@@ -745,8 +745,60 @@ class Panel(Gtk.Application):
                         return finish(message)
                     GLib.idle_add(cleanup)
             threading.Thread(target=worker, daemon=True).start()
+        ethernet_busy = False
+        ethernet_confirm = False
+        ethernet_snapshot = None
+        def ethernet_visible():
+            return win.get_visible() and stack.get_visible_child_name() == "details" and detail_title.get_text() == "Ethernet"
+        def ethernet_action(device, disconnect):
+            nonlocal ethernet_busy, ethernet_confirm
+            if ethernet_busy or not ethernet_visible():
+                return
+            iface = device.get_iface()
+            profiles = device.get_available_connections()
+            if not disconnect and len(profiles) != 1:
+                open_details(None, "Ethernet", message="Select or configure a wired profile in NetworkManager.")
+                return
+            uuid = profiles[0].get_uuid() if not disconnect else None
+            def start(*_):
+                nonlocal ethernet_busy, ethernet_confirm
+                if ethernet_busy or not ethernet_visible():
+                    return
+                ethernet_confirm = False
+                ethernet_busy = True
+                clear_details()
+                section("Disconnecting…" if disconnect else "Connecting…")
+                def finish(ok):
+                    nonlocal ethernet_busy
+                    ethernet_busy = False
+                    if ethernet_visible():
+                        open_details(None, "Ethernet", message="" if ok else "Ethernet operation failed. Check connection state.")
+                    return False
+                def worker():
+                    args = ["nmcli", "--wait", "25", "device", "disconnect", iface] if disconnect else ["nmcli", "--wait", "25", "connection", "up", "uuid", uuid, "ifname", iface]
+                    try:
+                        subprocess.run(args, check=True, timeout=30, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        ok = True
+                    except (OSError, subprocess.SubprocessError):
+                        ok = False
+                    GLib.idle_add(finish, ok)
+                threading.Thread(target=worker, daemon=True).start()
+            if not disconnect:
+                start()
+                return
+            ethernet_confirm = True
+            clear_details()
+            section(f"Disconnect {iface}? Remote sessions may be interrupted.")
+            actions = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+            for title, callback in (("Cancel", lambda *_: open_details(None, "Ethernet")), ("Disconnect", start)):
+                button = Gtk.Button(label=title)
+                button.add_css_class("network-action")
+                button.connect("clicked", callback)
+                actions.append(button)
+            detail_body.append(actions)
         def open_details(_, name, scan=False, message="", quiet=False):
-            nonlocal bt_cancel
+            nonlocal bt_cancel, ethernet_confirm, ethernet_snapshot
+            ethernet_confirm = False
             bt_cancel.set()
             bt_cancel = threading.Event()
             cancel = bt_cancel
@@ -784,6 +836,9 @@ class Panel(Gtk.Application):
                     GLib.idle_add(lambda: (scroll.get_vadjustment().set_value(position), False)[1])
                 return False
             if name == "Ethernet":
+                if ethernet_busy:
+                    section("Ethernet operation in progress…")
+                    return
                 groups = []
                 for device in nm.get_devices():
                     if device.get_device_type() != NM.DeviceType.ETHERNET:
@@ -798,8 +853,12 @@ class Panel(Gtk.Application):
                               "Disconnected")
                     speed = device.get_speed()
                     active = device.get_active_connection()
+                    action = "Disconnect" if connected else "Connect" if carrier and state == NM.DeviceState.DISCONNECTED and len(device.get_available_connections()) == 1 else None
                     rows = [(device.get_iface(), status + (f" · {speed} Mbps" if carrier and speed else ""),
-                             "network-wired-symbolic", connected)]
+                             "network-wired-symbolic", connected, None, action,
+                             lambda _, d=device, c=connected: ethernet_action(d, c))]
+                    if carrier and state == NM.DeviceState.DISCONNECTED and not action:
+                        rows.append(("Connection profile", "Select a wired profile in NetworkManager", "network-wired-symbolic"))
                     if active:
                         rows.append(("Connection", active.get_id(), "network-wired-symbolic"))
                     for family, config in (("IPv4", device.get_ip4_config()), ("IPv6", device.get_ip6_config())):
@@ -1211,6 +1270,35 @@ class Panel(Gtk.Application):
                     Gio.DBusSignalFlags.NONE, bt_event))
         except GLib.Error:
             pass
+        ethernet_event_source = 0
+        def ethernet_event(*_):
+            nonlocal ethernet_event_source
+            if ethernet_event_source or not ethernet_visible():
+                return
+            def apply():
+                nonlocal ethernet_event_source
+                ethernet_event_source = 0
+                if ethernet_visible() and not ethernet_busy and not ethernet_confirm:
+                    open_details(None, "Ethernet", quiet=True)
+                return False
+            ethernet_event_source = GLib.timeout_add(250, apply)
+        ethernet_handlers = {}
+        def watch_ethernet(*_):
+            devices = {d.get_path(): d for d in nm.get_devices() if d.get_device_type() == NM.DeviceType.ETHERNET}
+            for path in list(ethernet_handlers):
+                if path not in devices:
+                    device, handlers = ethernet_handlers.pop(path)
+                    for handler in handlers:
+                        device.disconnect(handler)
+            for path, device in devices.items():
+                if path not in ethernet_handlers:
+                    handlers = [device.connect("notify::" + prop, ethernet_event)
+                                for prop in ("state", "carrier", "speed", "ip4-config", "ip6-config", "active-connection", "available-connections")]
+                    ethernet_handlers[path] = (device, handlers)
+            ethernet_event()
+        nm.connect("device-added", watch_ethernet)
+        nm.connect("device-removed", watch_ethernet)
+        watch_ethernet()
         refresh()
         timer=GLib.timeout_add_seconds(3,refresh)
         def cleanup(*_):
