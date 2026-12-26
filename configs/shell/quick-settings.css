@@ -29,6 +29,6 @@ button.tile:hover { background: #34353f; }
 button.tile.active:hover { background: #49365f; }
 button.tile:focus-visible { outline: 1px solid #a78bfa; outline-offset: -2px; }
 
-button.audio-toggle { min-width: 18px; min-height: 24px; padding: 0; border-radius: 5px; }
+button.audio-toggle { min-width: 32px; min-height: 32px; padding: 0; margin: 0; border-radius: 6px; }
 button.audio-toggle:hover { background: #30313b; }
 button.audio-toggle:focus-visible { outline: 1px solid #a78bfa; outline-offset: -2px; }
