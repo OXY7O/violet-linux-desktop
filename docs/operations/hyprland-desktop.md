@@ -174,3 +174,16 @@ Connect the VNC viewer to 127.0.0.1 port 5900. Verify the server listener with `
 ## Temporary WayVNC server acceptance
 
 Process and TCP listener readback passed: loopback-only IPv4 port 5900, 20 FPS limit, automatic resizing disabled, no failed system units. System memory use was 837 MiB versus 830 MiB before launch; this is a system-wide observation, not isolated process overhead or active streaming performance. Swap use was zero. Client tunnel, capture and remote input acceptance remain pending. Keep the temporary server and tunnel open during testing; no persistent service or network exposure changes.
+
+## Remote capture acceptance and desktop component discovery
+
+Operator-provided client screenshot confirms remote graphical capture, a visible Kitty terminal and Violet border. Remote keyboard and pointer actions have not been independently confirmed. No screenshot or private identifiers are published. Temporary remote desktop remains in use; session-bound persistence and local-user authentication boundaries require review before enabling a service.
+
+```bash
+pacman -Si waybar hyprpaper fuzzel mako thunar hyprpolkitagent ttf-inter ttf-jetbrains-mono-nerd papirus-icon-theme | grep -E '^(Repository|Name|Version|Installed Size)[[:space:]]*:'
+systemctl --user show-environment | grep -E '^(WAYLAND_DISPLAY|HYPRLAND_INSTANCE_SIGNATURE|XDG_CURRENT_DESKTOP|XDG_SESSION_TYPE)='
+ss -tnp 'sport = :5900'
+hyprctl -i 0 clients
+```
+
+Read-only discovery; do not publish raw environment or client output. No package installation or persistent remote service in this step.
