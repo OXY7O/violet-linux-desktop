@@ -102,7 +102,119 @@ class Panel(Gtk.Application):
             content.append(label)
             row.append(content)
             detail_body.append(row)
+        wifi_operation = False
+        def wifi_details(rescan=False, message=""):
+            nonlocal detail_generation, wifi_operation
+            detail_generation += 1
+            generation = detail_generation
+            detail_title.set_text("Wi-Fi")
+            stack.set_visible_child_name("details")
+            clear_details()
+            if message:
+                section(message)
+            if wifi_operation:
+                section("Wi-Fi operation in progress…")
+                return
+            devices = [d for d in nm.get_devices() if d.get_device_type() == NM.DeviceType.WIFI]
+            if not devices or not nm.wireless_get_enabled():
+                section("Wi-Fi is disabled or unavailable")
+                return
+            device = devices[0]
+            def current():
+                return generation == detail_generation and stack.get_visible_child_name() == "details" and detail_title.get_text() == "Wi-Fi"
+            def action(label, callback):
+                button = Gtk.Button(label=label)
+                button.add_css_class("tile")
+                button.connect("clicked", callback)
+                detail_body.append(button)
+            def run_operation(args):
+                nonlocal wifi_operation
+                if wifi_operation or "Wi-Fi" in busy:
+                    return
+                wifi_operation = True
+                busy.add("Wi-Fi")
+                wifi()
+                clear_details()
+                section("Updating connection…")
+                def finish(ok):
+                    nonlocal wifi_operation
+                    wifi_operation = False
+                    busy.discard("Wi-Fi")
+                    wifi()
+                    if stack.get_visible_child_name() == "details" and detail_title.get_text() == "Wi-Fi":
+                        wifi_details(message="Connection updated" if ok else "Connection failed. Check network availability and saved credentials.")
+                    return False
+                def worker():
+                    try:
+                        subprocess.run(args, check=True, timeout=35, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        ok = True
+                    except (OSError, subprocess.SubprocessError):
+                        ok = False
+                    GLib.idle_add(finish, ok)
+                threading.Thread(target=worker, daemon=True).start()
+            def confirm(title, args):
+                clear_details()
+                section(title)
+                section("Changing Wi-Fi may interrupt SSH or remote desktop.")
+                action("Confirm", lambda *_: run_operation(args))
+                action("Cancel", lambda *_: wifi_details())
+            def show(error=False):
+                if not current():
+                    return
+                clear_details()
+                if message:
+                    section(message)
+                if error:
+                    section("Scan failed. Showing cached networks.")
+                action("Refresh networks", lambda *_: wifi_details(True))
+                active = device.get_active_access_point()
+                active_path = active.get_path() if active else None
+                def ssid(ap):
+                    value = ap.get_ssid()
+                    return bytes(value.get_data()).decode("utf-8", "replace") if value else ""
+                def security(ap):
+                    return "Secured" if int(ap.get_flags()) & 1 or int(ap.get_wpa_flags()) or int(ap.get_rsn_flags()) else "Open"
+                section("Connected network")
+                if active:
+                    card(ssid(active) or "Hidden network", f"Connected · {active.get_strength()}% · {security(active)}", "network-wireless-symbolic", True)
+                    action("Disconnect", lambda *_: confirm("Disconnect Wi-Fi?", ["nmcli", "--wait", "25", "device", "disconnect", device.get_iface()]))
+                else:
+                    section("Not connected")
+                section("Available networks")
+                seen = {ssid(active)} if active else set()
+                profiles = device.get_available_connections()
+                for ap in sorted(device.get_access_points(), key=lambda ap: ap.get_strength(), reverse=True):
+                    name = ssid(ap)
+                    if not name or name in seen or ap.get_path() == active_path:
+                        continue
+                    seen.add(name)
+                    saved = next((p for p in profiles if p.get_setting_wireless() and p.get_setting_wireless().get_ssid() and bytes(p.get_setting_wireless().get_ssid().get_data()) == bytes(ap.get_ssid().get_data()) and ap.connection_valid(p)), None)
+                    card(name, f"{ap.get_strength()}% · {security(ap)}" + (" · Saved" if saved else ""), "network-wireless-symbolic")
+                    if saved:
+                        args = ["nmcli", "--wait", "25", "connection", "up", "uuid", saved.get_uuid(), "ifname", device.get_iface(), "ap", ap.get_bssid()]
+                    elif security(ap) == "Open":
+                        args = ["nmcli", "--wait", "25", "device", "wifi", "connect", ap.get_bssid(), "ifname", device.get_iface()]
+                    else:
+                        section("New secured network — password setup not yet supported")
+                        continue
+                    action("Connect", lambda _, n=name, a=args: confirm("Connect to " + n + "?", a))
+                if len(seen) == (1 if active else 0):
+                    section("No other networks found")
+            if rescan:
+                section("Scanning networks…")
+                def scanned(dev, result, *_):
+                    try:
+                        dev.request_scan_finish(result)
+                        GLib.timeout_add(3000, lambda: (show(), False)[1])
+                    except GLib.Error:
+                        show(True)
+                device.request_scan_async(None, scanned, None)
+            else:
+                show()
         def open_details(_, name):
+            if name == "Wi-Fi":
+                wifi_details(True)
+                return
             nonlocal detail_generation
             detail_generation += 1
             generation = detail_generation
@@ -122,28 +234,7 @@ class Panel(Gtk.Application):
             def worker():
                 groups = []
                 if name == "Wi-Fi":
-                    output = command("nmcli", "-t", "--escape", "yes", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "no")
-                    connected, available = [], []
-                    for line in output.splitlines():
-                        fields, field, escaped = [], "", False
-                        for char in line:
-                            if escaped:
-                                field += char
-                                escaped = False
-                            elif char == "\\":
-                                escaped = True
-                            elif char == ":":
-                                fields.append(field)
-                                field = ""
-                            else:
-                                field += char
-                        fields.append(field)
-                        if len(fields) != 4:
-                            continue
-                        active, ssid, signal, security = fields
-                        row = (ssid or "Hidden network", f"{signal}% · {security or 'Open'}", "network-wireless-symbolic", active == "*")
-                        (connected if active == "*" else available).append(row)
-                    groups = [("Connected network", connected or [("Not connected", "No active Wi-Fi network", "network-wireless-symbolic")]), ("Available networks", available or [("No other networks", "Cached scan results only", "network-wireless-symbolic")])]
+                    return
                 elif name == "Bluetooth":
                     adapter = command("bluetoothctl", "show")
                     powered = "Powered: yes" in adapter
