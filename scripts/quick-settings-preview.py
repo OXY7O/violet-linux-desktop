@@ -557,8 +557,8 @@ class Panel(Gtk.Application):
                                     available.append((title, "Previously discovered", "bluetooth-symbolic"))
                             groups = [
                                 ("Connected devices", connected or [("No connected devices", "Bluetooth enabled", "bluetooth-symbolic")]),
-                                ("Paired devices", paired or [("No disconnected paired devices", "", "bluetooth-symbolic")]),
-                                ("Discovered devices", available or [("No discovered devices", "Live scanning not yet enabled", "bluetooth-symbolic")])]
+                                ("Paired devices", paired or [("No paired devices to connect", "No disconnected paired devices", "bluetooth-symbolic")]),
+                                ("Discovered devices", available or [("No discovered devices", "Discovery inactive", "bluetooth-symbolic")])]
                     except (GLib.Error, OSError):
                         groups = [("Bluetooth", [("Service unavailable", "Unable to read BlueZ device state", "bluetooth-symbolic")])]
                 else:
