@@ -47,5 +47,6 @@ hl.window_rule({
     size = "1000 620",
     center = true,
     border_size = 1,
+    border_color = "rgba(383943ff) rgba(383943ff)",
     rounding = 8,
 })
