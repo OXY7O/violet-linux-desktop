@@ -1,7 +1,7 @@
 """Network settings inventory page."""
 import threading
 from gi.repository import Gtk, GLib
-from ..backends.network import snapshot, wifi_snapshot
+from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active
 
 def populate(content, header):
     refresh = Gtk.Button(label="Refresh")
@@ -14,9 +14,15 @@ def populate(content, header):
     wifi_header.append(wifi_title)
     radio = Gtk.Label(label="Loading…")
     wifi_header.append(radio)
+    toggle = Gtk.Switch(valign=Gtk.Align.CENTER, sensitive=False)
+    wifi_header.append(toggle)
     wifi.append(wifi_header)
     wifi_body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
     wifi.append(wifi_body)
+    error = Gtk.Label(xalign=0, wrap=True)
+    error.add_css_class("muted")
+    error.set_visible(False)
+    wifi.append(error)
     content.append(wifi)
     sections = {}
     for key, title in (("devices", "Network Interfaces"), ("profiles", "Saved Connections")):
@@ -30,21 +36,30 @@ def populate(content, header):
         content.append(card)
         sections[key] = body
     busy = False
-    def load(*_):
+    def load(*_, rescan=False, desired=None):
         nonlocal busy
         if busy or not content.get_mapped():
             return
         busy = True
         refresh.set_sensitive(False)
+        toggle.set_sensitive(False)
+        error.set_visible(False)
         def worker():
+            failure = None
+            try:
+                if desired is not None:
+                    set_wifi(desired)
+            except Exception:
+                failure = "Unable to change Wi-Fi radio. Check Airplane Mode or permissions."
             try:
                 data = snapshot()
             except Exception:
                 data = None
             try:
-                wireless = wifi_snapshot()
+                wireless = wifi_snapshot(rescan=rescan)
             except Exception:
                 wireless = None
+                failure = failure or "Unable to read or scan Wi-Fi networks."
             def done():
                 nonlocal busy
                 busy = False
@@ -53,6 +68,13 @@ def populate(content, header):
                     wifi_body.remove(wifi_body.get_first_child())
                 radio_state = wireless["radio"] if wireless else "unavailable"
                 radio.set_text(radio_state.title())
+                toggle.handler_block(toggle_handler)
+                toggle.set_active(radio_state == "enabled")
+                toggle.set_state(radio_state == "enabled")
+                toggle.handler_unblock(toggle_handler)
+                toggle.set_sensitive(radio_state in ("enabled", "disabled") and not airplane_active())
+                error.set_text(failure or ("Disable Airplane Mode to change Wi-Fi." if airplane_active() else ""))
+                error.set_visible(bool(error.get_text()))
                 radio.remove_css_class("service-active")
                 radio.remove_css_class("muted")
                 radio.add_css_class("service-active" if radio_state == "enabled" else "muted")
@@ -60,10 +82,17 @@ def populate(content, header):
                 for active_group, heading in ((True, "Current Network"), (False, "Available Networks")):
                     title = Gtk.Label(label=heading, xalign=0)
                     title.add_css_class("muted")
-                    wifi_body.append(title)
+                    heading_row = Gtk.Box(spacing=8)
+                    title.set_hexpand(True)
+                    heading_row.append(title)
+                    if not active_group:
+                        scan = Gtk.Button(label="Scan", sensitive=radio_state == "enabled")
+                        scan.connect("clicked", lambda *_: load(rescan=True))
+                        heading_row.append(scan)
+                    wifi_body.append(heading_row)
                     records = [ap for ap in aps if (ap[0] == "*") == active_group]
                     if not records:
-                        wifi_body.append(Gtk.Label(label="Unavailable" if wireless is None else "Wi-Fi Disabled" if radio_state == "disabled" else "No Networks in Cache" if not active_group else "Not Connected", xalign=0))
+                        wifi_body.append(Gtk.Label(label="Unavailable" if wireless is None else "Wi-Fi Disabled" if radio_state == "disabled" else ("No Other Networks Found" if rescan else "Scan for Nearby Networks") if not active_group else "Not Connected", xalign=0))
                     for used, ssid, freq, signal, security in records:
                         tile = Gtk.Box(spacing=12)
                         tile.add_css_class("service-tile")
@@ -134,5 +163,9 @@ def populate(content, header):
                 return False
             GLib.idle_add(done)
         threading.Thread(target=worker, daemon=True).start()
+    def radio_changed(widget, state):
+        load(desired=state)
+        return True
+    toggle_handler = toggle.connect("state-set", radio_changed)
     refresh.connect("clicked", load)
     content.connect("map", load)
