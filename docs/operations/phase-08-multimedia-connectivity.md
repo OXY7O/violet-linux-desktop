@@ -59,3 +59,7 @@ Operator confirmed all five preview notifications and 7/7 visual checks. Native 
 ## OSD integration acceptance
 
 Operator confirmed 10/10 integration checks PASS, including actual values, mute feedback, repeat/replacement, dismissal, ordinary notification isolation and locked-session behavior. Title Case requested for OSD titles; text-only refinement staged. Reboot persistence remains pending under Phase 08.11.
+
+## Network baseline discovery
+
+Operator confirmed Title Case deployment accepted. NetworkManager enabled and active, Wi-Fi connected with full connectivity, radio enabled, wpa_supplicant installed, zero failed system and user units. Ethernet unavailable and not functionally tested. Waybar has basic network status without connection UI. libsecret installed; no keyring/secret user unit detected, which does not conclusively establish Secret Service availability. Preserve current connection and profiles. Candidate GTK4/libnm panel requires dependency and authorization discovery; no network mutations or new packages authorized by this record. VPN qualification remains separate.
