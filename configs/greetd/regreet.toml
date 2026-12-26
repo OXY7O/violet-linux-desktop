@@ -8,7 +8,7 @@ icon_theme_name = "Papirus-Dark"
 theme_name = "Adwaita"
 
 [appearance]
-greeting_msg = "Sign in to your workstation"
+greeting_msg = "Sign In to Your Workstation"
 
 [widget.clock]
 format = "%a, %d %b  %H:%M"
