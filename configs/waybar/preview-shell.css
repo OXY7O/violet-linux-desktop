@@ -20,3 +20,5 @@ tooltip label { color: #e5e7eb; font-family: Inter, sans-serif; padding: 4px; }
 #custom-quick-preview { transition: none; }
 
 #custom-quick-preview, #custom-quick-preview:hover, #custom-quick-preview.active, #custom-quick-preview.active:hover { transition: none; }
+
+#pulseaudio.muted { color: #777985; }
