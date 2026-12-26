@@ -33,3 +33,9 @@ window.violet-settings { background: #1c1d25; color: #e5e7eb; font-family: Inter
 .violet-settings .heading { font-size: 22px; font-weight: 600; }
 .violet-settings .muted { color: #a9aab5; }
 .violet-settings .section { background: #292a32; border-radius: 8px; padding: 16px; }
+
+.violet-settings .section-title { font-size: 14px; font-weight: 600; }
+.violet-settings progressbar trough { background: #383943; border-radius: 4px; min-height: 6px; }
+.violet-settings progressbar progress { background: #8b5cf6; border-radius: 4px; min-height: 6px; }
+.violet-settings .content button { background: #30313b; color: #e5e7eb; border: none; box-shadow: none; border-radius: 6px; }
+.violet-settings .content button:hover { background: #45434f; }
