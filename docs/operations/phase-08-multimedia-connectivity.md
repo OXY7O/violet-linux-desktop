@@ -47,3 +47,7 @@ Operator-confirmed 10/10 PASS: volume increase/decrease/repeat, speaker mute/unm
 ## OSD design candidate
 
 Evaluate native Mako notification replacement with synchronous command result readback, existing Violet icons and progress indication before introducing a dedicated layer-shell daemon. Target bottom-center, approximately 1500 ms dismissal, no focus capture, no stacking during repeat, and no lock-screen security changes. Inspect installed Mako capabilities and existing configuration before selecting implementation. Preserve ordinary notification placement and behavior. No new dependency or runtime change approved by this record.
+
+## Mako OSD capability and temporary preview
+
+Installed Mako supports per-application anchor, layer, timeout and progress hint; libnotify supports replacement IDs. Native progress fills the background rather than drawing a separate thin bar. Temporary preview restores original configuration on exit and does not modify multimedia controls. Preview uses sample values, not actual hardware state. Icon resolution, visual appearance, ordinary notification isolation and locked-session behavior require separate validation.
