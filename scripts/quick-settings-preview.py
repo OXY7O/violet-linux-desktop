@@ -130,13 +130,17 @@ class Panel(Gtk.Application):
             label = Gtk.Label(label=text, xalign=0, wrap=True, max_width_chars=32)
             label.add_css_class("muted")
             detail_body.append(label)
-        def card(title, subtitle, icon, active=False, device_path=None, method=None, callback=None):
+        def card(title, subtitle, icon, active=False, device_path=None, method=None, callback=None, icon_color=None):
             row = Gtk.Box(spacing=10)
             row.add_css_class("tile")
             if active:
                 row.add_css_class("active")
             image = Gtk.Image.new_from_icon_name(icon)
             image.set_pixel_size(18)
+            if icon_color:
+                provider = Gtk.CssProvider()
+                provider.load_from_data(f"image {{ color: {icon_color}; }}".encode())
+                image.get_style_context().add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
             row.append(image)
             content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
             content.set_hexpand(True)
@@ -885,8 +889,11 @@ class Panel(Gtk.Application):
                         root = "/org/freedesktop/UPower"
                         on_battery = up_call(root, "org.freedesktop.DBus.Properties", "Get",
                                              GLib.Variant("(ss)", ("org.freedesktop.UPower", "OnBattery")))[0]
-                        groups.append(("Power source", [("Battery" if on_battery else "AC power",
-                                                        "Current power source", "battery-symbolic")]))
+                        def power_row(title, subtitle, icon, color=None):
+                            return (title, subtitle, icon, False, None, None, None, color)
+                        groups.append(("Power Source", [power_row("Battery" if on_battery else "AC Power",
+                                                        "Current Power Source", "battery-symbolic" if on_battery else "ac-adapter-symbolic",
+                                                        "#a78bfa" if on_battery else "#4ade80")]))
                         paths = up_call(root, "org.freedesktop.UPower", "EnumerateDevices")[0]
                         for path in paths:
                             props = up_call(path, "org.freedesktop.DBus.Properties", "GetAll",
@@ -894,25 +901,31 @@ class Panel(Gtk.Application):
                             if props.get("Type") != 2 or not props.get("PowerSupply") or not props.get("IsPresent"):
                                 continue
                             state = props.get("State", 0)
-                            status = {1: "Charging", 2: "Discharging", 3: "Empty", 4: "Fully charged",
-                                      5: "Pending charge", 6: "Pending discharge"}.get(state, "Unknown")
+                            status = {1: "Charging", 2: "Discharging", 3: "Empty", 4: "Fully Charged",
+                                      5: "Pending Charge", 6: "Pending Discharge"}.get(state, "Unknown")
                             percentage = props.get("Percentage")
                             charge = f"{percentage:.0f}%" if isinstance(percentage, (int, float)) and 0 <= percentage <= 100 else "Unavailable"
-                            rows = [(props.get("NativePath") or "Battery", charge + " · " + status, "battery-symbolic")]
+                            valid = charge != "Unavailable"
+                            color = (None if not valid else "#4ade80" if state in (1, 4) else
+                                     "#f87171" if percentage <= 10 else "#fbbf24" if percentage <= 20 else "#a78bfa")
+                            rows = [power_row(props.get("NativePath") or "Battery", charge + " · " + status,
+                                              props.get("IconName") or "battery-symbolic", color)]
                             full, design = props.get("EnergyFull", 0), props.get("EnergyFullDesign", 0)
                             if full > 0 and design > 0:
-                                rows.append(("Battery health", f"{100 * full / design:.0f}% of design capacity", "battery-symbolic"))
-                                rows.append(("Full charge capacity", f"{full:.1f} / {design:.1f} Wh", "battery-symbolic"))
+                                health = 100 * full / design
+                                rows.append(power_row("Battery Health", f"{health:.0f}% of Design Capacity", "emblem-ok-symbolic",
+                                                      "#4ade80" if health >= 80 else "#fbbf24" if health >= 60 else "#f87171"))
+                                rows.append(power_row("Full Charge Capacity", f"{full:.1f} / {design:.1f} Wh", "battery-full-symbolic", "#a78bfa"))
                             seconds = props.get("TimeToFull" if state == 1 else "TimeToEmpty", 0) if state in (1, 2) else 0
                             if seconds > 0:
                                 hours, minutes = divmod(int(seconds) // 60, 60)
-                                rows.append(("Time to full" if state == 1 else "Time remaining",
-                                             f"About {hours}h {minutes}m", "battery-symbolic"))
-                            groups.append(("System battery", rows))
+                                rows.append(power_row("Time to Full" if state == 1 else "Time Remaining",
+                                             f"About {hours}h {minutes}m", "alarm-symbolic", color))
+                            groups.append(("System Battery", rows))
                         if len(groups) == 1:
-                            groups.append(("System battery", [("No battery detected", "Unavailable", "battery-symbolic")]))
+                            groups.append(("System Battery", [("No Battery Detected", "Unavailable", "battery-symbolic")]))
                     except (GLib.Error, OSError):
-                        groups.append(("Battery", [("Telemetry unavailable", "UPower service unavailable or incomplete", "battery-symbolic")]))
+                        groups.append(("Battery", [("Telemetry Unavailable", "UPower service unavailable or incomplete", "battery-symbolic")]))
                 elif name == "Bluetooth":
                     try:
                         bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
