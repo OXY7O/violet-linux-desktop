@@ -35,3 +35,7 @@ ThinkPad ACPI, extra buttons, internal keyboard, video bus, Intel backlight and 
 ## Native multimedia binding candidate
 
 Six native Lua bindings added; volume capped at 100%, mute toggles non-repeating, microphone toggle unavailable while locked. Intel backlight floor 222 raw units (approximately 5% on reference hardware); future portable deployment must derive floor from maximum brightness. Native audio LED triggers detected; actual synchronization pending. Compare local configuration with canonical file, back up, validate Lua and Hyprland configuration before reload. Physical key events and permissions remain to be verified. BlueZ package integrity clean; directory mode warning remains nonblocking.
+
+## Brightness functional acceptance
+
+PASS: six multimedia bindings loaded without configuration errors; physical brightness up/down confirmed by operator, kernel Video Bus events observed, graphical-session absolute and relative brightness changes verified. SSH write access restricted as expected for this test context; no permission changes required. Initial physical failure mechanism not conclusively established. Audio key repeat, mute LED synchronization and brightness repeat remain pending. Hardware-specific minimum remains a portability finding.
