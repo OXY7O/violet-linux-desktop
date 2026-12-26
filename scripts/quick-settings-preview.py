@@ -187,7 +187,9 @@ class Panel(Gtk.Application):
                         ok = False
                     GLib.idle_add(finish, ok)
                 threading.Thread(target=worker, daemon=True).start()
-            def confirm(title, args):
+            def confirm(title, args, label=None, notice="Switching Wi-Fi may interrupt access."):
+                nonlocal detail_generation
+                detail_generation += 1
                 wifi_refresh_button.set_sensitive(False)
                 wifi_refresh_button.set_visible(False)
                 clear_details()
@@ -197,7 +199,7 @@ class Panel(Gtk.Application):
                 heading = Gtk.Label(label=title, xalign=0, wrap=True, max_width_chars=28)
                 heading.add_css_class("auth-title")
                 detail_body.append(heading)
-                warning = Gtk.Label(label="Switching Wi-Fi may interrupt access.", xalign=0)
+                warning = Gtk.Label(label=notice, xalign=0, wrap=True, max_width_chars=32)
                 warning.add_css_class("muted")
                 warning.set_tooltip_text("Changing Wi-Fi may interrupt SSH or remote desktop.")
                 detail_body.append(warning)
@@ -206,7 +208,7 @@ class Panel(Gtk.Application):
                 cancel.add_css_class("auth-action")
                 cancel.connect("clicked", lambda *_: wifi_details())
                 actions.append(cancel)
-                confirm_button = Gtk.Button(label="Disconnect" if title.startswith("Disconnect") else "Connect")
+                confirm_button = Gtk.Button(label=label or ("Disconnect" if title.startswith("Disconnect") else "Connect"))
                 confirm_button.add_css_class("auth-action")
                 confirm_button.add_css_class("auth-primary")
                 confirm_button.connect("clicked", lambda *_: run_operation(args))
@@ -361,6 +363,40 @@ class Panel(Gtk.Application):
                 actions.append(connect)
                 detail_body.append(actions)
                 entry.grab_focus()
+            def saved_networks():
+                nonlocal detail_generation
+                detail_generation += 1
+                wifi_refresh_button.set_visible(False)
+                clear_details()
+                section("Saved networks")
+                active_uuids = {a.get_uuid() for a in nm.get_active_connections()}
+                profiles = [p for p in nm.get_connections() if p.get_setting_wireless()]
+                if not profiles:
+                    section("No saved networks")
+                for profile in sorted(profiles, key=lambda p: p.get_id().casefold()):
+                    uuid = profile.get_uuid()
+                    name = profile.get_id()
+                    row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                    row.add_css_class("network-row")
+                    title = Gtk.Label(label=name, xalign=0, wrap=True, max_width_chars=28)
+                    row.append(title)
+                    auto = Gtk.CheckButton(label="Connect automatically", active=profile.get_setting_connection().get_autoconnect())
+                    auto.add_css_class("auth-auto")
+                    auto.connect("toggled", lambda widget, u=uuid: run_operation(["nmcli", "connection", "modify", "uuid", u, "connection.autoconnect", "yes" if widget.get_active() else "no"]))
+                    row.append(auto)
+                    actions = Gtk.Box(spacing=8, halign=Gtk.Align.END)
+                    forget = Gtk.Button(label="Forget")
+                    forget.add_css_class("auth-action")
+                    forget.set_sensitive(uuid not in active_uuids)
+                    forget.set_tooltip_text("Disconnect before forgetting" if uuid in active_uuids else "Remove saved credentials")
+                    forget.connect("clicked", lambda _, u=uuid, n=name: confirm("Forget " + n + "?", ["nmcli", "connection", "delete", "uuid", u], "Forget", "Saved credentials will be removed."))
+                    actions.append(forget)
+                    row.append(actions)
+                    detail_body.append(row)
+                back_to_list = Gtk.Button(label="Available networks")
+                back_to_list.add_css_class("auth-action")
+                back_to_list.connect("clicked", lambda *_: wifi_details())
+                detail_body.append(back_to_list)
             def show(error=False):
                 if not current():
                     return
@@ -412,6 +448,11 @@ class Panel(Gtk.Application):
                     network_row(detail_body, ssid(active) or "Hidden network", f"Connected · {active.get_strength()}%", active.get_strength(), security(active) != "Open", True, lambda *_: confirm("Disconnect Wi-Fi?", ["nmcli", "--wait", "25", "device", "disconnect", device.get_iface()]))
                 else:
                     section("Not connected")
+                saved_button = Gtk.Button(label="Saved networks")
+                saved_button.add_css_class("auth-action")
+                saved_button.set_halign(Gtk.Align.END)
+                saved_button.connect("clicked", lambda *_: saved_networks())
+                detail_body.append(saved_button)
                 section("Available networks")
                 networks = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
                 networks.add_css_class("network-list")
