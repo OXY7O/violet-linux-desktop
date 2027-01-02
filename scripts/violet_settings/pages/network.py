@@ -15,6 +15,108 @@ def navigation_chevron(left=False):
     image.set_valign(Gtk.Align.CENTER)
     return image
 
+def show_wifi_authentication(parent, name, security, submit):
+    """Present a password dialog; submit(password, auto, completion) is asynchronous."""
+    dialog = Gtk.Window(title="Connect to Wi-Fi", transient_for=parent,
+                        modal=True, decorated=False, default_width=380)
+    dialog.add_css_class("violet-settings")
+    panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    panel.add_css_class("detail-shell")
+    heading = Gtk.Label(label="Connect to Wi-Fi", xalign=0)
+    heading.add_css_class("detail-heading")
+    panel.append(heading)
+    network = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+    network.add_css_class("service-tile")
+    network.append(Gtk.Label(label=name, xalign=0, wrap=True))
+    subtitle = Gtk.Label(label=security, xalign=0, wrap=True)
+    subtitle.add_css_class("muted")
+    network.append(subtitle)
+    panel.append(network)
+    secured = security != "Open Network"
+    entry = Gtk.PasswordEntry(show_peek_icon=True, hexpand=True)
+    if secured:
+        panel.append(Gtk.Label(label="Password", xalign=0))
+        panel.append(entry)
+    auto = Gtk.CheckButton(label="Connect Automatically", active=True)
+    panel.append(auto)
+    note = Gtk.Label(label="Switching networks may interrupt active connections.", xalign=0, wrap=True)
+    note.add_css_class("muted")
+    panel.append(note)
+    status = Gtk.Label(xalign=0, wrap=True)
+    status.set_visible(False)
+    panel.append(status)
+    actions = Gtk.Box(spacing=8, homogeneous=True)
+    cancel = Gtk.Button(label="Cancel")
+    connect = Gtk.Button(label="Connect")
+    connect.add_css_class("suggested-action")
+    actions.append(cancel)
+    actions.append(connect)
+    panel.append(actions)
+    pending = False
+
+    def close_requested(*_):
+        if pending:
+            return True
+        entry.set_text("")
+        return False
+
+    def complete(ok, message):
+        nonlocal pending
+        pending = False
+        if ok:
+            dialog.close()
+            return
+        entry.set_sensitive(True)
+        auto.set_sensitive(True)
+        cancel.set_sensitive(True)
+        connect.set_sensitive(True)
+        status.set_text(message)
+        status.set_visible(True)
+        if secured:
+            entry.grab_focus()
+
+    def apply(*_):
+        nonlocal pending
+        if pending:
+            return
+        password = entry.get_text() if secured else ""
+        if secured and not password:
+            status.set_text("Enter your Wi-Fi password.")
+            status.set_visible(True)
+            return
+        pending = True
+        entry.set_text("")
+        entry.set_sensitive(False)
+        auto.set_sensitive(False)
+        cancel.set_sensitive(False)
+        connect.set_sensitive(False)
+        status.set_text("Connecting…")
+        status.set_visible(True)
+        try:
+            submit(password, auto.get_active(), complete)
+        except Exception:
+            complete(False, "Could not start connection. Try again.")
+        finally:
+            del password
+
+    cancel.connect("clicked", lambda *_: dialog.close())
+    connect.connect("clicked", apply)
+    entry.connect("activate", apply)
+    dialog.connect("close-request", close_requested)
+    keys = Gtk.EventControllerKey()
+    def key_pressed(controller, keyval, keycode, state):
+        if keyval == Gdk.KEY_Escape:
+            if not pending:
+                dialog.close()
+            return True
+        return False
+    keys.connect("key-pressed", key_pressed)
+    dialog.add_controller(keys)
+    dialog.set_child(panel)
+    dialog.set_focus(entry if secured else cancel)
+    dialog.present()
+
+
 def populate(content, header):
     refresh = Gtk.Button(label="Refresh")
     header.append(refresh)
