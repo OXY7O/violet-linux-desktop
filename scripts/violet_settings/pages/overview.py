@@ -73,7 +73,7 @@ def populate(content, header):
     for (name, _, _), icon in zip(SERVICES, icons):
         tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         tile.add_css_class("service-tile")
-        tile.set_size_request(210, -1)
+        tile.set_size_request(160, -1)
         row = Gtk.Box(spacing=10)
         image = Gtk.Image.new_from_icon_name(icon)
         image.set_pixel_size(18)
@@ -113,7 +113,7 @@ def populate(content, header):
     ):
         tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         tile.add_css_class("service-tile")
-        tile.set_size_request(210, -1)
+        tile.set_size_request(160, -1)
         row = Gtk.Box(spacing=10)
         image = Gtk.Image.new_from_icon_name(icon)
         image.set_pixel_size(18)
