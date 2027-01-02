@@ -337,3 +337,54 @@ def activate_hidden_wifi(client, device, ssid, key_mgmt, password, autoconnect, 
     """Activate a hidden infrastructure network without a discovered AP."""
     activate_new_wifi(client, device, None, ssid, key_mgmt, password,
                       autoconnect, callback, hidden=True)
+
+
+def ethernet_snapshot():
+    """Read native NetworkManager Ethernet state without changing profiles."""
+    devices = rows("DEVICE,TYPE,STATE,CONNECTION", "device", "status")
+    records = []
+    for iface, kind, state, connection in devices:
+        if kind != "ethernet":
+            continue
+        result = subprocess.run(
+            ["nmcli", "-t", "-e", "no", "-f", "GENERAL,WIRED-PROPERTIES,IP4,IP6",
+             "device", "show", iface],
+            capture_output=True, text=True, timeout=10, check=True,
+            env={**os.environ, "LC_ALL": "C"})
+        values = {}
+        for line in result.stdout.splitlines():
+            key, sep, value = line.partition(":")
+            if sep:
+                values[key] = value.strip()
+        def read_link(field):
+            try:
+                return (Path("/sys/class/net") / iface / field).read_text().strip()
+            except OSError:
+                return None
+        carrier = values.get("WIRED-PROPERTIES.CARRIER")
+        speed = read_link("speed") if carrier == "on" else None
+        duplex = read_link("duplex") if carrier == "on" else None
+        def addresses(family, field):
+            prefix = family + "." + field
+            return [v for k, v in values.items()
+                    if (k == prefix or k.startswith(prefix + "["))
+                    and v not in ("", "--")]
+        records.append({
+            "interface": iface, "state": state, "connection": connection,
+            "uuid": values.get("GENERAL.CON-UUID"),
+            "carrier": True if carrier == "on" else False if carrier == "off" else None,
+            "speed_mbps": int(speed) if speed and speed.isdigit() and int(speed) > 0 else None,
+            "duplex": duplex if duplex in ("full", "half") else None,
+            "mac": values.get("GENERAL.HWADDR"),
+            "mtu": values.get("GENERAL.MTU"),
+            "ipv4": {field.lower(): addresses("IP4", field) for field in ("ADDRESS", "GATEWAY", "DNS")},
+            "ipv6": {field.lower(): addresses("IP6", field) for field in ("ADDRESS", "GATEWAY", "DNS")},
+        })
+    return records
+
+
+def saved_ethernet_profiles():
+    """Return exact Ethernet profile identities, without secrets."""
+    return [record for record in rows(
+        "UUID,NAME,TYPE,DEVICE,AUTOCONNECT,AUTOCONNECT-PRIORITY",
+        "connection", "show") if record[2] == "802-3-ethernet"]
