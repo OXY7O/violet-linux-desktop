@@ -137,7 +137,7 @@ def wifi_connection_action(ssid, disconnect=False):
         raise RuntimeError("Connection state could not be verified")
 
 
-def build_personal_wifi_profile(ssid_bytes, name, key_mgmt, password):
+def build_personal_wifi_profile(ssid_bytes, name, key_mgmt, password, hidden=False):
     """Build an unactivated profile; never pass secrets to subprocesses."""
     import gi
     gi.require_version("NM", "1.0")
@@ -166,6 +166,7 @@ def build_personal_wifi_profile(ssid_bytes, name, key_mgmt, password):
     wireless = NM.SettingWireless.new()
     wireless.set_property("ssid", ssid_bytes)
     wireless.set_property("mode", "infrastructure")
+    wireless.set_property("hidden", hidden)
     connection.add_setting(wireless)
     if key_mgmt is not None:
         security = NM.SettingWirelessSecurity.new()
@@ -176,7 +177,7 @@ def build_personal_wifi_profile(ssid_bytes, name, key_mgmt, password):
     return connection
 
 
-def activate_new_wifi(client, device, ap, name, key_mgmt, password, autoconnect, callback):
+def activate_new_wifi(client, device, ap, name, key_mgmt, password, autoconnect, callback, hidden=False):
     """Activate a new profile asynchronously on the GLib main context.
 
     Caller must serialize Wi-Fi operations and keep the client alive.
@@ -186,7 +187,14 @@ def activate_new_wifi(client, device, ap, name, key_mgmt, password, autoconnect,
     if airplane_active():
         callback(False, "Airplane Mode is active")
         return
-    ssid = ap.get_ssid()
+    if hidden:
+        encoded = name.encode('utf-8')
+        if not 1 <= len(encoded) <= 32 or '\x00' in name:
+            callback(False, 'SSID must contain 1–32 UTF-8 bytes and no NUL characters.')
+            return
+        ssid = GLib.Bytes.new(encoded)
+    else:
+        ssid = ap.get_ssid()
     if ssid is None or not ssid.get_data():
         callback(False, "Hidden networks require manual configuration")
         return
@@ -197,7 +205,7 @@ def activate_new_wifi(client, device, ap, name, key_mgmt, password, autoconnect,
                 callback(False, "A saved profile already exists. Use the saved connection.")
                 return
     try:
-        connection = build_personal_wifi_profile(ssid, name, key_mgmt, password)
+        connection = build_personal_wifi_profile(ssid, name, key_mgmt, password, hidden=hidden)
     except (ValueError, RuntimeError, GLib.Error, TypeError):
         callback(False, "Invalid or unsupported Wi-Fi configuration")
         return
@@ -275,7 +283,7 @@ def activate_new_wifi(client, device, ap, name, key_mgmt, password, autoconnect,
         GLib.timeout_add_seconds(1, check)
 
     try:
-        client.add_and_activate_connection_async(connection, device, ap.get_path(), None, activated, None)
+        client.add_and_activate_connection_async(connection, device, None if hidden else ap.get_path(), None, activated, None)
     except (GLib.Error, TypeError):
         cleanup("Could not start connection.")
 
@@ -323,3 +331,9 @@ def manage_saved_wifi(uuid, action, auto=None, priority=None):
         verified = len(after) == 1 and after[0][3] == devices[0][0]
     if not verified:
         raise RuntimeError("Profile state could not be verified")
+
+
+def activate_hidden_wifi(client, device, ssid, key_mgmt, password, autoconnect, callback):
+    """Activate a hidden infrastructure network without a discovered AP."""
+    activate_new_wifi(client, device, None, ssid, key_mgmt, password,
+                      autoconnect, callback, hidden=True)
