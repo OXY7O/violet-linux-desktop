@@ -369,8 +369,18 @@ def populate(content, header):
             .saved-profile-dialog spinbutton button {
                 background: transparent; min-height: 26px;
             }
+            .saved-profile-dialog spinbutton:focus,
             .saved-profile-dialog spinbutton:focus-within {
-                border-color: #8b5cf6; box-shadow: none;
+                border-color: #8b5cf6; box-shadow: none; outline: none;
+            }
+            .saved-profile-dialog spinbutton text:focus,
+            .saved-profile-dialog spinbutton text:focus-within,
+            .saved-profile-dialog spinbutton button:focus,
+            .saved-profile-dialog spinbutton button:focus-visible {
+                outline: none; box-shadow: none;
+            }
+            .saved-profile-dialog spinbutton text selection {
+                background-color: #7950ce; color: white;
             }
         """)
         display = dialog.get_display()
