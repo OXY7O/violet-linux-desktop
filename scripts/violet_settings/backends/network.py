@@ -278,3 +278,48 @@ def activate_new_wifi(client, device, ap, name, key_mgmt, password, autoconnect,
         client.add_and_activate_connection_async(connection, device, ap.get_path(), None, activated, None)
     except (GLib.Error, TypeError):
         cleanup("Could not start connection.")
+
+
+def saved_wifi_profiles():
+    """Return Wi-Fi profile metadata without reading credentials."""
+    return [record for record in rows("UUID,NAME,TYPE,DEVICE,AUTOCONNECT,AUTOCONNECT-PRIORITY",
+                                      "connection", "show")
+            if record[2] == "802-11-wireless"]
+
+
+def manage_saved_wifi(uuid, action, auto=None, priority=None):
+    """Operate on an exact saved Wi-Fi UUID and verify persistent state."""
+    matches = [p for p in saved_wifi_profiles() if p[0] == uuid]
+    if len(matches) != 1:
+        raise RuntimeError("Saved Wi-Fi profile is unavailable")
+    profile = matches[0]
+    if action == "save":
+        if type(auto) is not bool or type(priority) is not int or not -999 <= priority <= 999:
+            raise ValueError("Invalid profile settings")
+        args = ["connection", "modify", "uuid", uuid,
+                "connection.autoconnect", "yes" if auto else "no",
+                "connection.autoconnect-priority", str(priority)]
+    elif action == "forget":
+        if profile[3] not in ("", "--"):
+            raise RuntimeError("Disconnect this network before forgetting it")
+        args = ["connection", "delete", "uuid", uuid]
+    elif action == "connect":
+        if airplane_active():
+            raise RuntimeError("Airplane Mode is active")
+        devices = [d for d in snapshot()["devices"] if d[1] == "wifi"]
+        if len(devices) != 1:
+            raise RuntimeError("A unique Wi-Fi interface is required")
+        args = ["connection", "up", "uuid", uuid, "ifname", devices[0][0]]
+    else:
+        raise ValueError("Unsupported profile action")
+    subprocess.run(["nmcli", "--wait", "30", *args],
+                   capture_output=True, text=True, timeout=35, check=True)
+    after = [p for p in saved_wifi_profiles() if p[0] == uuid]
+    if action == "forget":
+        verified = not after
+    elif action == "save":
+        verified = len(after) == 1 and after[0][4] == ("yes" if auto else "no") and after[0][5] == str(priority)
+    else:
+        verified = len(after) == 1 and after[0][3] == devices[0][0]
+    if not verified:
+        raise RuntimeError("Profile state could not be verified")
