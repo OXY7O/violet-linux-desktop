@@ -38,30 +38,30 @@ def wifi_snapshot(rescan=False):
     if enabled != "enabled":
         return {"radio": enabled, "aps": []}
     if rescan:
-        import gi
-        gi.require_version("NM", "1.0")
-        from gi.repository import NM, GLib
         import time
-        client = NM.Client.new(None)
-        devices = [d for d in client.get_devices()
-                   if d.get_device_type() == NM.DeviceType.WIFI]
+        from gi.repository import Gio, GLib
+        devices = [d for d in snapshot()["devices"] if d[1] == "wifi"]
         if len(devices) != 1:
             raise RuntimeError("A unique Wi-Fi interface is required")
-        device = devices[0]
-        previous = device.get_last_scan()
-        subprocess.run(["nmcli", "device", "wifi", "rescan", "ifname", device.get_iface()],
+        iface = devices[0][0]
+        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        service = "org.freedesktop.NetworkManager"
+        path = bus.call_sync(service, "/org/freedesktop/NetworkManager",
+            service, "GetDeviceByIpIface", GLib.Variant("(s)", (iface,)),
+            GLib.VariantType.new("(o)"), Gio.DBusCallFlags.NONE, 2000, None).unpack()[0]
+
+        def last_scan():
+            return bus.call_sync(service, path,
+                "org.freedesktop.DBus.Properties", "Get",
+                GLib.Variant("(ss)", (service + ".Device.Wireless", "LastScan")),
+                GLib.VariantType.new("(v)"), Gio.DBusCallFlags.NONE, 2000, None).unpack()[0]
+
+        previous = last_scan()
+        subprocess.run(["nmcli", "device", "wifi", "rescan", "ifname", iface],
                        capture_output=True, text=True, timeout=15, check=True)
         deadline = time.monotonic() + 15
-        # Read the authoritative D-Bus property without depending on a GTK
-        # main-context callback from this inventory worker.
-        from gi.repository import Gio
-        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
         while time.monotonic() < deadline:
-            result = bus.call_sync("org.freedesktop.NetworkManager", device.get_path(),
-                "org.freedesktop.DBus.Properties", "Get",
-                GLib.Variant("(ss)", ("org.freedesktop.NetworkManager.Device.Wireless", "LastScan")),
-                GLib.VariantType.new("(v)"), Gio.DBusCallFlags.NONE, 2000, None)
-            if result.unpack()[0] > previous:
+            if last_scan() > previous:
                 break
             time.sleep(0.5)
         else:
