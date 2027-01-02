@@ -4,7 +4,7 @@ import gi
 gi.require_version("NM", "1.0")
 from gi.repository import NM
 from gi.repository import Gtk, GLib, Gdk, Pango
-from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details, wifi_connection_action, activate_new_wifi, saved_wifi_profiles, manage_saved_wifi, activate_hidden_wifi
+from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details, wifi_connection_action, activate_new_wifi, saved_wifi_profiles, manage_saved_wifi, activate_hidden_wifi, ethernet_snapshot
 
 def navigation_chevron(left=False):
     path = "M9 3 L5 7 L9 11" if left else "M5 3 L9 7 L5 11"
@@ -313,6 +313,14 @@ def populate(content, header):
     error.set_visible(False)
     wifi.append(error)
     content.append(wifi)
+    ethernet = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    ethernet.add_css_class('section')
+    ethernet_title = Gtk.Label(label='Ethernet', xalign=0)
+    ethernet_title.add_css_class('section-title')
+    ethernet.append(ethernet_title)
+    ethernet_body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    ethernet.append(ethernet_body)
+    content.append(ethernet)
     sections = {}
     for key, title in (("devices", "Network Interfaces"), ("profiles", "Saved Connections")):
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
@@ -717,11 +725,44 @@ def populate(content, header):
                     wireless = wifi_snapshot() if rescan else None
                 except Exception:
                     wireless = None
+            try:
+                wired = ethernet_snapshot()
+            except Exception:
+                wired = None
             def done():
                 nonlocal busy
                 busy = False
                 refresh.set_sensitive(True)
                 wifi_body.set_sensitive(True)
+                while ethernet_body.get_first_child():
+                    ethernet_body.remove(ethernet_body.get_first_child())
+                if not wired:
+                    ethernet_body.append(Gtk.Label(label="Unable to read Ethernet interfaces" if wired is None else "No Ethernet Interfaces", xalign=0))
+                for record in wired or []:
+                    tile = Gtk.Box(spacing=12)
+                    tile.add_css_class("service-tile")
+                    image = Gtk.Image.new_from_icon_name("network-wired-symbolic")
+                    image.set_pixel_size(18)
+                    tile.append(image)
+                    labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
+                    state = record["state"]
+                    active = state == "connected"
+                    name = record["connection"] if active and record["connection"] not in ("", "--") else record["interface"]
+                    primary = Gtk.Label(label=name, xalign=0)
+                    primary.set_ellipsize(Pango.EllipsizeMode.END)
+                    primary.set_max_width_chars(32)
+                    primary.set_tooltip_text(name)
+                    labels.append(primary)
+                    speed = record["speed_mbps"]
+                    link = (f"{speed / 1000:g} Gbps" if speed >= 1000 else f"{speed} Mbps") if speed else "No Carrier" if record["carrier"] is False else "Link Unknown"
+                    detail = Gtk.Label(label=" · ".join((record["interface"], link)), xalign=0, wrap=True)
+                    detail.add_css_class("muted")
+                    labels.append(detail)
+                    tile.append(labels)
+                    status = Gtk.Label(label="● " + ("Connected" if active else "External" if state == "connected (externally)" else "Cable Unplugged" if record["carrier"] is False and state == "unavailable" else state.replace("-", " ").title()), xalign=1)
+                    status.add_css_class("service-active" if active else "muted")
+                    tile.append(status)
+                    ethernet_body.append(tile)
                 while wifi_body.get_first_child():
                     wifi_body.remove(wifi_body.get_first_child())
                 radio_state = wireless["radio"] if wireless else "unavailable"
