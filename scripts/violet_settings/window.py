@@ -6,6 +6,8 @@ class SettingsWindow(Gtk.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Violet System Settings")
         self.set_default_size(850, 620)
+        # Advertise the supported minimum to GTK and the Wayland compositor.
+        self.set_size_request(640, 480)
         self.add_css_class("violet-settings")
         header = Gtk.HeaderBar()
         self.set_titlebar(header)
