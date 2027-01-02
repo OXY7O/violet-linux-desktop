@@ -451,7 +451,7 @@ def populate(content, header):
             title.add_css_class("detail-heading")
             shell.append(title)
             shell.append(Gtk.Label(label=name, xalign=0, wrap=True))
-            message = Gtk.Label(label="Saved credentials will be removed. Reconnecting may require a password." if action == "forget" else "Switching networks may interrupt active connections.", xalign=0, wrap=True)
+            message = Gtk.Label(label="Reconnecting will require your Wi-Fi password." if action == "forget" else "Switching networks may interrupt active connections.", xalign=0, wrap=True)
             message.add_css_class("muted")
             shell.append(message)
             buttons = Gtk.Box(spacing=8, homogeneous=True)
