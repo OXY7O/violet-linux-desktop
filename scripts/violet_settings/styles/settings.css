@@ -62,3 +62,11 @@ switch:focus-visible { outline: 1px solid #a78bfa; outline-offset: 2px; }
 .violet-settings .detail-shell button:hover, .violet-settings .content button.detail-chevron:hover { background: #30313b; }
 .violet-settings .detail-shell button.detail-close { background: #30313b; border-radius: 6px; padding: 6px 18px; }
 .violet-settings .detail-shell selection { background: #7950ce; color: white; }
+
+/* Compact window layout */
+.violet-settings.compact-layout .sidebar { padding: 6px; }
+.violet-settings.compact-layout .sidebar row { padding: 9px 6px; }
+.violet-settings.compact-layout .content { padding: 12px; }
+.violet-settings.compact-layout .section { padding: 10px; }
+.violet-settings.compact-layout .service-tile { padding: 8px; }
+.violet-settings progressbar trough, .violet-settings progressbar progress { min-width: 0; padding: 0; margin: 0; }
