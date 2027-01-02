@@ -35,7 +35,39 @@ def snapshot():
 def wifi_snapshot(rescan=False):
     radio = rows("WIFI", "radio")
     enabled = radio[0][0] if radio else "unknown"
-    return {"radio": enabled, "aps": rows("IN-USE,SSID,FREQ,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "yes" if rescan else "no") if enabled == "enabled" else []}
+    if enabled != "enabled":
+        return {"radio": enabled, "aps": []}
+    if rescan:
+        import gi
+        gi.require_version("NM", "1.0")
+        from gi.repository import NM, GLib
+        import time
+        client = NM.Client.new(None)
+        devices = [d for d in client.get_devices()
+                   if d.get_device_type() == NM.DeviceType.WIFI]
+        if len(devices) != 1:
+            raise RuntimeError("A unique Wi-Fi interface is required")
+        device = devices[0]
+        previous = device.get_last_scan()
+        subprocess.run(["nmcli", "device", "wifi", "rescan", "ifname", device.get_iface()],
+                       capture_output=True, text=True, timeout=15, check=True)
+        deadline = time.monotonic() + 15
+        # Read the authoritative D-Bus property without depending on a GTK
+        # main-context callback from this inventory worker.
+        from gi.repository import Gio
+        bus = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        while time.monotonic() < deadline:
+            result = bus.call_sync("org.freedesktop.NetworkManager", device.get_path(),
+                "org.freedesktop.DBus.Properties", "Get",
+                GLib.Variant("(ss)", ("org.freedesktop.NetworkManager.Device.Wireless", "LastScan")),
+                GLib.VariantType.new("(v)"), Gio.DBusCallFlags.NONE, 2000, None)
+            if result.unpack()[0] > previous:
+                break
+            time.sleep(0.5)
+        else:
+            raise RuntimeError("Wi-Fi scan completion timed out")
+    return {"radio": enabled, "aps": rows("IN-USE,SSID,FREQ,SIGNAL,SECURITY",
+            "device", "wifi", "list", "--rescan", "no")}
 
 def airplane_active():
     return (Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state") / "violet/airplane-mode.json").exists()
