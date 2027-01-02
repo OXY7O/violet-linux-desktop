@@ -142,3 +142,107 @@ def build_personal_wifi_profile(ssid_bytes, name, key_mgmt, password):
         connection.add_setting(security)
     connection.verify()
     return connection
+
+
+def activate_new_wifi(client, device, ap, name, key_mgmt, password, autoconnect, callback):
+    """Activate a new profile asynchronously on the GLib main context.
+
+    Caller must serialize Wi-Fi operations and keep the client alive.
+    callback receives (success, message); existing profiles are never deleted.
+    """
+    from gi.repository import NM, GLib
+    if airplane_active():
+        callback(False, "Airplane Mode is active")
+        return
+    ssid = ap.get_ssid()
+    if ssid is None or not ssid.get_data():
+        callback(False, "Hidden networks require manual configuration")
+        return
+    for profile in client.get_connections():
+        wireless = profile.get_setting_wireless()
+        if wireless is not None and wireless.get_ssid() is not None:
+            if wireless.get_ssid().get_data() == ssid.get_data():
+                callback(False, "A saved profile already exists. Use the saved connection.")
+                return
+    try:
+        connection = build_personal_wifi_profile(ssid, name, key_mgmt, password)
+    except (ValueError, RuntimeError, GLib.Error, TypeError):
+        callback(False, "Invalid or unsupported Wi-Fi configuration")
+        return
+    finally:
+        del password
+    uuid = connection.get_setting_connection().get_uuid()
+    finished = False
+
+    def finish(ok, message):
+        nonlocal finished
+        if not finished:
+            finished = True
+            callback(ok, message)
+        return False
+
+    def cleanup(message):
+        profile = client.get_connection_by_uuid(uuid)
+        if profile is None:
+            return finish(False, message)
+
+        def deleted(obj, result, *_):
+            try:
+                obj.delete_finish(result)
+            except GLib.Error:
+                finish(False, message + " Profile cleanup failed.")
+                return
+            finish(False, message)
+
+        profile.delete_async(None, deleted, None)
+        return False
+
+    def activated(obj, result, *_):
+        try:
+            active = obj.add_and_activate_connection_finish(result)
+        except GLib.Error:
+            cleanup("Connection failed. Check password or network availability.")
+            return
+        deadline = GLib.get_monotonic_time() + 45 * GLib.USEC_PER_SEC
+
+        def check():
+            state = active.get_state()
+            if state == NM.ActiveConnectionState.ACTIVATED:
+                profile = active.get_connection()
+                if not autoconnect:
+                    return finish(True, "Connected")
+                if profile is None:
+                    return finish(True, "Connected. Auto-connect could not be saved.")
+                profile.get_setting_connection().set_property("autoconnect", True)
+
+                def saved(remote, result, *_):
+                    try:
+                        remote.commit_changes_finish(result)
+                    except GLib.Error:
+                        finish(True, "Connected. Auto-connect could not be saved.")
+                        return
+                    finish(True, "Connected")
+
+                profile.commit_changes_async(True, None, saved, None)
+                return False
+            if state == NM.ActiveConnectionState.DEACTIVATED:
+                return cleanup("Connection failed. Check password or network availability.")
+            if GLib.get_monotonic_time() >= deadline:
+                def stopped(remote, result, *_):
+                    try:
+                        remote.deactivate_connection_finish(result)
+                    except GLib.Error:
+                        finish(False, "Timeout. Could not stop connection; check network status.")
+                        return
+                    cleanup("Connection timed out. Try again.")
+
+                obj.deactivate_connection_async(active, None, stopped, None)
+                return False
+            return True
+
+        GLib.timeout_add_seconds(1, check)
+
+    try:
+        client.add_and_activate_connection_async(connection, device, ap.get_path(), None, activated, None)
+    except (GLib.Error, TypeError):
+        cleanup("Could not start connection.")
