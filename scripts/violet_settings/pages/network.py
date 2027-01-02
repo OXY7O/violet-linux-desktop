@@ -4,7 +4,7 @@ import gi
 gi.require_version("NM", "1.0")
 from gi.repository import NM
 from gi.repository import Gtk, GLib, Gdk, Pango
-from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details, wifi_connection_action, activate_new_wifi, saved_wifi_profiles, manage_saved_wifi
+from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details, wifi_connection_action, activate_new_wifi, saved_wifi_profiles, manage_saved_wifi, activate_hidden_wifi
 
 def navigation_chevron(left=False):
     path = "M9 3 L5 7 L9 11" if left else "M5 3 L9 7 L5 11"
@@ -326,6 +326,54 @@ def populate(content, header):
         sections[key] = body
     busy = False
     auth_client = None
+
+    def connect_hidden(*_):
+        nonlocal auth_client
+        if busy or airplane_active():
+            return
+
+        def submit(name, key, password, auto, complete):
+            nonlocal busy, auth_client
+            if busy or airplane_active():
+                complete(False, "Wi-Fi is busy or Airplane Mode is active.")
+                return
+            try:
+                if auth_client is None:
+                    auth_client = NM.Client.new(None)
+                if not auth_client.wireless_get_enabled():
+                    raise RuntimeError("Enable Wi-Fi before connecting.")
+                devices = [d for d in auth_client.get_devices()
+                           if d.get_device_type() == NM.DeviceType.WIFI]
+                if len(devices) != 1:
+                    raise RuntimeError("A unique Wi-Fi interface is required")
+            except Exception as exc:
+                complete(False, str(exc) if isinstance(exc, RuntimeError) else "Unable to access Wi-Fi interface.")
+                return
+            busy = True
+            refresh.set_sensitive(False)
+            toggle.set_sensitive(False)
+            wifi_body.set_sensitive(False)
+            for body in sections.values():
+                body.set_sensitive(False)
+
+            def finished(ok, message):
+                nonlocal busy
+                busy = False
+                refresh.set_sensitive(True)
+                toggle.set_sensitive(not airplane_active())
+                wifi_body.set_sensitive(True)
+                for body in sections.values():
+                    body.set_sensitive(True)
+                complete(ok, message)
+                if ok:
+                    load()
+
+            try:
+                activate_hidden_wifi(auth_client, devices[0], name, key, password, auto, finished)
+            except Exception:
+                finished(False, "Unable to start hidden network authentication.")
+
+        show_hidden_network(content.get_root(), submit)
 
     def connect_new(name):
         nonlocal busy, auth_client
@@ -703,6 +751,9 @@ def populate(content, header):
                             summary = Gtk.Label(label=f"{count} Access Point" + ("" if count == 1 else "s") + " Found")
                             summary.add_css_class("muted")
                             heading_row.append(summary)
+                        hidden_button = Gtk.Button(label="Hidden Network", sensitive=radio_state == "enabled" and not airplane_active())
+                        hidden_button.connect("clicked", connect_hidden)
+                        heading_row.append(hidden_button)
                         heading_row.append(scan)
                     wifi_body.append(heading_row)
                     records = [ap for ap in aps if (ap[0] == "*") == active_group]
