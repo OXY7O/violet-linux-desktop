@@ -1,7 +1,10 @@
 """Network settings inventory page."""
 import threading
+import gi
+gi.require_version("NM", "1.0")
+from gi.repository import NM
 from gi.repository import Gtk, GLib, Gdk
-from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details, wifi_connection_action
+from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details, wifi_connection_action, activate_new_wifi
 
 def navigation_chevron(left=False):
     path = "M9 3 L5 7 L9 11" if left else "M5 3 L9 7 L5 11"
@@ -150,6 +153,76 @@ def populate(content, header):
         content.append(card)
         sections[key] = body
     busy = False
+    auth_client = None
+
+    def connect_new(name):
+        nonlocal busy, auth_client
+        if busy or airplane_active():
+            return
+        try:
+            if auth_client is None:
+                auth_client = NM.Client.new(None)
+            devices = [d for d in auth_client.get_devices()
+                       if d.get_device_type() == NM.DeviceType.WIFI]
+            if len(devices) != 1:
+                raise RuntimeError("A unique Wi-Fi interface is required")
+            device = devices[0]
+            candidates = [ap for ap in device.get_access_points()
+                          if ap.get_ssid() is not None
+                          and ap.get_ssid().get_data() == name.encode("utf-8")]
+            if not candidates:
+                raise RuntimeError("Network is no longer available")
+            saved = [p for p in auth_client.get_connections()
+                     if p.get_setting_wireless() is not None
+                     and p.get_setting_wireless().get_ssid() is not None
+                     and p.get_setting_wireless().get_ssid().get_data() == name.encode("utf-8")]
+            if saved:
+                if len(saved) != 1:
+                    raise RuntimeError("Multiple saved profiles exist")
+                return load(action=(name, False))
+            ap = max(candidates, key=lambda item: item.get_strength())
+            flags = ap.get_flags()
+            security = ap.get_wpa_flags() | ap.get_rsn_flags()
+            if security & getattr(NM, "80211ApSecurityFlags").KEY_MGMT_SAE:
+                key_mgmt, label = "sae", "WPA3 Personal"
+            elif security & getattr(NM, "80211ApSecurityFlags").KEY_MGMT_PSK:
+                key_mgmt, label = "wpa-psk", "WPA/WPA2 Personal"
+            elif not security and not (flags & getattr(NM, "80211ApFlags").PRIVACY):
+                key_mgmt, label = None, "Open Network"
+            else:
+                raise RuntimeError("Unsupported Wi-Fi security")
+        except (GLib.Error, RuntimeError, AttributeError, TypeError) as exc:
+            error.set_text(str(exc) if isinstance(exc, RuntimeError) else "Unable to inspect Wi-Fi security.")
+            error.set_visible(True)
+            return
+
+        def submit(password, auto, complete):
+            nonlocal busy
+            if busy or airplane_active():
+                complete(False, "Wi-Fi is busy or Airplane Mode is active.")
+                return
+            busy = True
+            refresh.set_sensitive(False)
+            toggle.set_sensitive(False)
+            wifi_body.set_sensitive(False)
+
+            def finished(ok, message):
+                nonlocal busy
+                busy = False
+                refresh.set_sensitive(True)
+                toggle.set_sensitive(not airplane_active())
+                wifi_body.set_sensitive(True)
+                complete(ok, message)
+                if ok:
+                    load()
+
+            try:
+                activate_new_wifi(auth_client, device, ap, name, key_mgmt, password, auto, finished)
+            except Exception:
+                finished(False, "Unable to start Wi-Fi authentication.")
+
+        show_wifi_authentication(content.get_root(), name, label, submit)
+
     def show_details(button, ssid, freq, signal, security):
         button.set_sensitive(False)
         def worker():
@@ -327,6 +400,9 @@ def populate(content, header):
                             action_button = Gtk.Button(label="Disconnect" if active_group else "Connect")
                             action_button.set_sensitive(not airplane_active())
                             def confirm_action(widget, name=ssid, disconnect=active_group):
+                                if not disconnect:
+                                    connect_new(name)
+                                    return
                                 dialog = Gtk.Window(title="Wi-Fi Connection", transient_for=content.get_root(), modal=True, decorated=False, default_width=360)
                                 dialog.add_css_class("violet-settings")
                                 panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
