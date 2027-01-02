@@ -4,7 +4,7 @@ import gi
 gi.require_version("NM", "1.0")
 from gi.repository import NM
 from gi.repository import Gtk, GLib, Gdk, Pango
-from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details, wifi_connection_action, activate_new_wifi
+from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details, wifi_connection_action, activate_new_wifi, saved_wifi_profiles, manage_saved_wifi
 
 def navigation_chevron(left=False):
     path = "M9 3 L5 7 L9 11" if left else "M5 3 L9 7 L5 11"
@@ -336,7 +336,65 @@ def populate(content, header):
                 return False
             GLib.idle_add(done)
         threading.Thread(target=worker, daemon=True).start()
-    def load(*_, rescan=False, desired=None, action=None):
+    def show_profile(record):
+        uuid, name, kind, device, auto, priority = record
+        dialog = Gtk.Window(title="Network Profile", transient_for=content.get_root(),
+                            modal=True, decorated=False, default_width=400)
+        dialog.add_css_class("violet-settings")
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        panel.add_css_class("detail-shell")
+        heading = Gtk.Label(label="Network Profile", xalign=0)
+        heading.add_css_class("detail-heading")
+        panel.append(heading)
+        identity = Gtk.Box(spacing=10)
+        identity.add_css_class("service-tile")
+        identity.append(Gtk.Image.new_from_icon_name("network-wireless-symbolic"))
+        labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
+        labels.append(Gtk.Label(label=name, xalign=0, wrap=True))
+        subtitle = Gtk.Label(label="Wi-Fi · " + ("Active" if device not in ("", "--") else "Saved"), xalign=0)
+        subtitle.add_css_class("muted")
+        labels.append(subtitle)
+        identity.append(labels)
+        panel.append(identity)
+        auto_row = Gtk.Box(spacing=8)
+        auto_row.append(Gtk.Label(label="Auto Connect", xalign=0, hexpand=True))
+        switch = Gtk.Switch(active=auto == "yes", valign=Gtk.Align.CENTER)
+        auto_row.append(switch)
+        panel.append(auto_row)
+        priority_row = Gtk.Box(spacing=8)
+        priority_row.append(Gtk.Label(label="Connection Priority", xalign=0, hexpand=True))
+        spin = Gtk.SpinButton.new_with_range(-999, 999, 1)
+        spin.set_value(int(priority))
+        priority_row.append(spin)
+        panel.append(priority_row)
+        note = Gtk.Label(label="Higher priority is preferred for automatic connections.", xalign=0, wrap=True)
+        note.add_css_class("muted")
+        panel.append(note)
+        actions = Gtk.Box(spacing=8, homogeneous=True)
+        close = Gtk.Button(label="Cancel")
+        save = Gtk.Button(label="Save")
+        save.add_css_class("suggested-action")
+        actions.append(close)
+        actions.append(save)
+        panel.append(actions)
+        close.connect("clicked", lambda *_: dialog.close())
+        def apply(*_):
+            dialog.close()
+            load(profile_action=(uuid, "save", switch.get_active(), spin.get_value_as_int()))
+        save.connect("clicked", apply)
+        keys = Gtk.EventControllerKey()
+        def key_pressed(controller, keyval, keycode, state):
+            if keyval == Gdk.KEY_Escape:
+                dialog.close()
+                return True
+            return False
+        keys.connect("key-pressed", key_pressed)
+        dialog.add_controller(keys)
+        dialog.set_child(panel)
+        dialog.set_focus(close)
+        dialog.present()
+
+    def load(*_, rescan=False, desired=None, action=None, profile_action=None):
         nonlocal busy
         if busy or not content.get_mapped():
             return
@@ -351,14 +409,21 @@ def populate(content, header):
         def worker():
             failure = None
             try:
-                if action is not None:
+                if profile_action is not None:
+                    manage_saved_wifi(*profile_action)
+                elif action is not None:
                     wifi_connection_action(*action)
                 elif desired is not None:
                     set_wifi(desired)
             except Exception:
-                failure = "Connection Action Failed — Check Saved Profile or Permissions." if action is not None else "Unable to change Wi-Fi radio. Check Airplane Mode or permissions."
+                failure = "Profile Action Failed — Refresh and Retry." if profile_action is not None else "Connection Action Failed — Check Saved Profile or Permissions." if action is not None else "Unable to change Wi-Fi radio. Check Airplane Mode or permissions."
             try:
                 data = snapshot()
+                try:
+                    data['saved_wifi'] = saved_wifi_profiles()
+                except Exception:
+                    data['saved_wifi'] = []
+                    failure = failure or 'Saved Wi-Fi profile management unavailable.'
             except Exception:
                 data = None
             try:
@@ -531,6 +596,15 @@ def populate(content, header):
                         status_box.append(status)
                         status_box.set_tooltip_text(tooltip)
                         tile.append(status_box)
+                        if key == 'profiles' and kind == '802-11-wireless':
+                            matches = [p for p in data.get('saved_wifi', []) if p[1] == name and p[3] == state]
+                            if len(matches) == 1:
+                                manage = Gtk.Button()
+                                manage.add_css_class('detail-chevron')
+                                manage.set_child(navigation_chevron())
+                                manage.set_tooltip_text('Manage Network Profile')
+                                manage.connect('clicked', lambda _, p=matches[0]: show_profile(p))
+                                tile.append(manage)
                         body.append(tile)
                 return False
             GLib.idle_add(done)
