@@ -4,7 +4,7 @@ import gi
 gi.require_version("NM", "1.0")
 from gi.repository import NM
 from gi.repository import Gtk, GLib, Gdk, Pango
-from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details, wifi_connection_action, activate_new_wifi, saved_wifi_profiles, manage_saved_wifi, activate_hidden_wifi, ethernet_snapshot
+from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details, wifi_connection_action, activate_new_wifi, saved_wifi_profiles, manage_saved_wifi, activate_hidden_wifi, ethernet_snapshot, ethernet_connection_action
 
 def navigation_chevron(left=False):
     path = "M9 3 L5 7 L9 11" if left else "M5 3 L9 7 L5 11"
@@ -759,7 +759,7 @@ def populate(content, header):
         dialog.set_focus(close)
         dialog.present()
 
-    def load(*_, rescan=False, desired=None, action=None, profile_action=None):
+    def load(*_, rescan=False, desired=None, action=None, profile_action=None, ethernet_action=None):
         nonlocal busy
         if busy or not content.get_mapped():
             return
@@ -771,17 +771,20 @@ def populate(content, header):
             error.set_text("Scanning Nearby Networks…")
             error.set_visible(True)
         wifi_body.set_sensitive(False)
+        ethernet_body.set_sensitive(False)
         def worker():
             failure = None
             try:
-                if profile_action is not None:
+                if ethernet_action is not None:
+                    ethernet_connection_action(*ethernet_action)
+                elif profile_action is not None:
                     manage_saved_wifi(*profile_action)
                 elif action is not None:
                     wifi_connection_action(*action)
                 elif desired is not None:
                     set_wifi(desired)
             except Exception:
-                failure = "Profile Action Failed — Refresh and Retry." if profile_action is not None else "Connection Action Failed — Check Saved Profile or Permissions." if action is not None else "Unable to change Wi-Fi radio. Check Airplane Mode or permissions."
+                failure = "Ethernet Action Failed — Check Carrier, Profile or Permissions." if ethernet_action is not None else "Profile Action Failed — Refresh and Retry." if profile_action is not None else "Connection Action Failed — Check Saved Profile or Permissions." if action is not None else "Unable to change Wi-Fi radio. Check Airplane Mode or permissions."
             try:
                 data = snapshot()
                 try:
@@ -810,6 +813,7 @@ def populate(content, header):
                 busy = False
                 refresh.set_sensitive(True)
                 wifi_body.set_sensitive(True)
+                ethernet_body.set_sensitive(True)
                 while ethernet_body.get_first_child():
                     ethernet_body.remove(ethernet_body.get_first_child())
                 if not wired:
@@ -844,6 +848,52 @@ def populate(content, header):
                     details.set_tooltip_text("Connection Details")
                     details.connect("clicked", lambda widget, iface=record["interface"]: show_ethernet_details(widget, iface))
                     tile.append(details)
+                    if active or (state == "disconnected" and record["carrier"] is True):
+                        action_button = Gtk.Button(label="Disconnect" if active else "Connect")
+                        action_button.set_valign(Gtk.Align.CENTER)
+                        action_button.set_sensitive(not active or bool(record["uuid"] and record["uuid"] != "--"))
+                        def wired_action(widget, iface=record["interface"], disconnect=active, uuid=record["uuid"], profile=name):
+                            if busy:
+                                return
+                            if not disconnect:
+                                load(ethernet_action=(iface, False, None))
+                                return
+                            dialog = Gtk.Window(title="Ethernet Connection", transient_for=content.get_root(),
+                                                modal=True, decorated=False, default_width=360)
+                            dialog.add_css_class("violet-settings")
+                            panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+                            panel.add_css_class("detail-shell")
+                            heading = Gtk.Label(label="Disconnect Ethernet?", xalign=0)
+                            heading.add_css_class("detail-heading")
+                            panel.append(heading)
+                            panel.append(Gtk.Label(label=profile + " · " + iface, xalign=0, wrap=True))
+                            note = Gtk.Label(label="This may interrupt active network sessions.", xalign=0, wrap=True)
+                            note.add_css_class("muted")
+                            panel.append(note)
+                            actions = Gtk.Box(spacing=8, homogeneous=True)
+                            cancel = Gtk.Button(label="Cancel")
+                            proceed = Gtk.Button(label="Disconnect")
+                            cancel.connect("clicked", lambda *_: dialog.close())
+                            def apply(*_):
+                                dialog.close()
+                                load(ethernet_action=(iface, True, uuid))
+                            proceed.connect("clicked", apply)
+                            actions.append(cancel)
+                            actions.append(proceed)
+                            panel.append(actions)
+                            dialog.set_child(panel)
+                            keys = Gtk.EventControllerKey()
+                            def key_pressed(controller, keyval, keycode, state):
+                                if keyval == Gdk.KEY_Escape:
+                                    dialog.close()
+                                    return True
+                                return False
+                            keys.connect("key-pressed", key_pressed)
+                            dialog.add_controller(keys)
+                            dialog.set_focus(cancel)
+                            dialog.present()
+                        action_button.connect("clicked", wired_action)
+                        tile.append(action_button)
                     ethernet_body.append(tile)
                 while wifi_body.get_first_child():
                     wifi_body.remove(wifi_body.get_first_child())
