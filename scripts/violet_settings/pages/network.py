@@ -341,6 +341,41 @@ def populate(content, header):
         dialog = Gtk.Window(title="Network Profile", transient_for=content.get_root(),
                             modal=True, decorated=False, default_width=400)
         dialog.add_css_class("violet-settings")
+        dialog.add_css_class("saved-profile-dialog")
+        provider = Gtk.CssProvider()
+        provider.load_from_data(b"""
+            .saved-profile-dialog button, .saved-profile-confirm button {
+                background: #30313b; color: white; border-radius: 7px;
+                min-height: 34px;
+            }
+            .saved-profile-dialog button.suggested-action,
+            .saved-profile-confirm button.suggested-action {
+                background: #7950ce; color: white;
+            }
+            .saved-profile-dialog button.destructive-action {
+                color: #f87171;
+            }
+            .saved-profile-confirm button.destructive-action {
+                background: #8f3039; color: white;
+            }
+            .saved-profile-dialog button:disabled { opacity: 0.45; }
+            .saved-profile-dialog spinbutton {
+                background: #292a32; color: white; border: 1px solid #45434f;
+                border-radius: 7px;
+            }
+            .saved-profile-dialog spinbutton text {
+                background: transparent; color: white;
+            }
+            .saved-profile-dialog spinbutton button {
+                background: transparent; min-height: 26px;
+            }
+            .saved-profile-dialog spinbutton:focus-within {
+                border-color: #8b5cf6; box-shadow: none;
+            }
+        """)
+        display = dialog.get_display()
+        Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+        dialog.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_display(display, provider))
         panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         panel.add_css_class("detail-shell")
         heading = Gtk.Label(label="Network Profile", xalign=0)
@@ -399,6 +434,7 @@ def populate(content, header):
             prompt = Gtk.Window(title="Forget Network" if action == "forget" else "Connect to Wi-Fi",
                                 transient_for=dialog, modal=True, decorated=False, default_width=360)
             prompt.add_css_class("violet-settings")
+            prompt.add_css_class("saved-profile-confirm")
             shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
             shell.add_css_class("detail-shell")
             title = Gtk.Label(label="Forget Network?" if action == "forget" else "Connect to Wi-Fi?", xalign=0)
