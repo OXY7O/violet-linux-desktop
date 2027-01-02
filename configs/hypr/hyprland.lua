@@ -52,6 +52,19 @@ hl.window_rule({
     rounding = 8,
 })
 
+-- Violet System Settings: supported floating geometry.
+hl.window_rule({
+    name = "violet-system-settings",
+    match = {
+        class = "^org[.]oxy7[.]VioletSystemSettings$",
+        title = "^Violet System Settings$",
+    },
+    float = true,
+    center = true,
+    size = "850 620",
+    min_size = "640 480",
+})
+
 hl.bind(mod .. " + L", hl.dsp.exec_cmd("hyprlock --grace 0"))
 
 -- OXY7 multimedia keys
