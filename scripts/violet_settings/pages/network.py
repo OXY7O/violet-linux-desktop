@@ -451,6 +451,82 @@ def populate(content, header):
 
         show_wifi_authentication(content.get_root(), name, label, submit)
 
+    def show_ethernet_details(button, iface):
+        button.set_sensitive(False)
+        def worker():
+            try:
+                record = next(r for r in ethernet_snapshot() if r["interface"] == iface)
+            except Exception:
+                record = None
+            def done():
+                button.set_sensitive(True)
+                if not button.get_mapped():
+                    return False
+                dialog = Gtk.Window(title="Connection Details", transient_for=content.get_root(),
+                                    modal=True, decorated=False, default_width=540, default_height=480)
+                dialog.add_css_class("violet-settings")
+                shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+                shell.add_css_class("detail-shell")
+                heading = Gtk.Label(label="Connection Details", xalign=0)
+                heading.add_css_class("detail-heading")
+                shell.append(heading)
+                subtitle = Gtk.Label(label="Ethernet Connection · " + iface, xalign=0)
+                subtitle.add_css_class("muted")
+                shell.append(subtitle)
+                scroll = Gtk.ScrolledWindow(vexpand=True)
+                scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+                panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+                panel.set_margin_end(12)
+                scroll.set_child(panel)
+                shell.append(scroll)
+                groups = [("Status", [("Interface", iface), ("State", "Unavailable — Refresh and Retry")])]
+                if record is not None:
+                    speed = record["speed_mbps"]
+                    link = (f"{speed / 1000:g} Gbps" if speed >= 1000 else f"{speed} Mbps") if speed else "Unavailable"
+                    groups = [
+                        ("Connection", [("Profile", record["connection"]), ("State", record["state"].replace("-", " ").title()),
+                         ("Carrier", "Connected" if record["carrier"] is True else "No Carrier" if record["carrier"] is False else "Unknown"),
+                         ("Link Speed", link), ("Duplex", (record["duplex"] or "Unavailable").title())]),
+                        ("Interface", [("Device", iface), ("MAC Address", record["mac"]), ("MTU", record["mtu"])]),
+                    ]
+                    for family in ("ipv4", "ipv6"):
+                        groups.append((family.upper(), [(label, "\n".join(record[family][key]) or "Unavailable")
+                                       for key, label in (("address", "Address"), ("gateway", "Gateway"), ("dns", "DNS"))]))
+                for title, entries in groups:
+                    card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+                    card.add_css_class("section")
+                    label = Gtk.Label(label=title, xalign=0)
+                    label.add_css_class("section-title")
+                    card.append(label)
+                    for name, value in entries:
+                        row = Gtk.Box(spacing=12)
+                        row.append(Gtk.Label(label=name, xalign=0, hexpand=True))
+                        label = Gtk.Label(label=value if value not in (None, "", "--") else "Unavailable",
+                                          xalign=1, selectable=True, wrap=True)
+                        label.add_css_class("muted")
+                        row.append(label)
+                        card.append(row)
+                    panel.append(card)
+                close = Gtk.Button(label="Close")
+                close.add_css_class("detail-close")
+                close.set_halign(Gtk.Align.END)
+                close.connect("clicked", lambda *_: dialog.close())
+                shell.append(close)
+                keys = Gtk.EventControllerKey()
+                def escape(controller, keyval, keycode, state):
+                    if keyval == Gdk.KEY_Escape:
+                        dialog.close()
+                        return True
+                    return False
+                keys.connect("key-pressed", escape)
+                dialog.add_controller(keys)
+                dialog.set_child(shell)
+                dialog.set_focus(close)
+                dialog.present()
+                return False
+            GLib.idle_add(done)
+        threading.Thread(target=worker, daemon=True).start()
+
     def show_details(button, ssid, freq, signal, security):
         button.set_sensitive(False)
         def worker():
@@ -762,6 +838,12 @@ def populate(content, header):
                     status = Gtk.Label(label="● " + ("Connected" if active else "External" if state == "connected (externally)" else "Cable Unplugged" if record["carrier"] is False and state == "unavailable" else state.replace("-", " ").title()), xalign=1)
                     status.add_css_class("service-active" if active else "muted")
                     tile.append(status)
+                    details = Gtk.Button()
+                    details.add_css_class("detail-chevron")
+                    details.set_child(navigation_chevron())
+                    details.set_tooltip_text("Connection Details")
+                    details.connect("clicked", lambda widget, iface=record["interface"]: show_ethernet_details(widget, iface))
+                    tile.append(details)
                     ethernet_body.append(tile)
                 while wifi_body.get_first_child():
                     wifi_body.remove(wifi_body.get_first_child())
