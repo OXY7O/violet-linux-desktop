@@ -363,8 +363,10 @@ def populate(content, header):
                 data = None
             try:
                 wireless = wifi_snapshot(rescan=rescan)
-            except Exception:
-                failure = failure or "Scan Failed — Showing Cached Networks" if rescan else failure or "Unable to read Wi-Fi networks."
+            except Exception as exc:
+                import subprocess
+                reason = (exc.stderr or "").strip() if isinstance(exc, subprocess.CalledProcessError) else str(exc)
+                failure = failure or ("Scan Failed — " + (reason or type(exc).__name__) if rescan else "Unable to read Wi-Fi networks.")
                 try:
                     wireless = wifi_snapshot() if rescan else None
                 except Exception:
