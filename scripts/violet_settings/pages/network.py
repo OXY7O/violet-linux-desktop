@@ -23,17 +23,50 @@ def show_wifi_authentication(parent, name, security, submit):
     dialog = Gtk.Window(title="Connect to Wi-Fi", transient_for=parent,
                         modal=True, decorated=False, default_width=380)
     dialog.add_css_class("violet-settings")
+    dialog.add_css_class("wifi-auth-dialog")
+    provider = Gtk.CssProvider()
+    provider.load_from_data(b"""
+        .wifi-auth-dialog entry, .wifi-auth-dialog passwordentry {
+            background: #292a32; color: #ffffff; border: 1px solid #45434f;
+            border-radius: 7px; min-height: 34px;
+        }
+        .wifi-auth-dialog entry:focus-within, .wifi-auth-dialog passwordentry:focus-within {
+            border-color: #8b5cf6; box-shadow: none; outline: none;
+        }
+        .wifi-auth-dialog checkbutton check:checked {
+            background: #7950ce; border-color: #7950ce; color: white;
+        }
+        .wifi-auth-dialog button.auth-secondary {
+            background: #30313b; color: white; border-radius: 7px; min-height: 34px;
+        }
+        .wifi-auth-dialog button.auth-primary {
+            background: #7950ce; color: white; border-radius: 7px; min-height: 34px;
+        }
+        .wifi-auth-dialog button.auth-primary:hover { background: #8961dc; }
+        .wifi-auth-dialog button.auth-secondary:hover { background: #3b3c48; }
+        .wifi-auth-dialog button:disabled { opacity: 0.5; }
+    """)
+    display = parent.get_display()
+    Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+    dialog.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_display(display, provider))
     panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     panel.add_css_class("detail-shell")
     heading = Gtk.Label(label="Connect to Wi-Fi", xalign=0)
     heading.add_css_class("detail-heading")
     panel.append(heading)
-    network = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+    network = Gtk.Box(spacing=12)
     network.add_css_class("service-tile")
-    network.append(Gtk.Label(label=name, xalign=0, wrap=True))
+    image = Gtk.Image.new_from_icon_name("network-wireless-symbolic")
+    image.set_pixel_size(22)
+    network.append(image)
+    labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
+    ssid_label = Gtk.Label(label=name, xalign=0, wrap=True)
+    ssid_label.add_css_class("heading")
+    labels.append(ssid_label)
     subtitle = Gtk.Label(label=security, xalign=0, wrap=True)
     subtitle.add_css_class("muted")
-    network.append(subtitle)
+    labels.append(subtitle)
+    network.append(labels)
     panel.append(network)
     secured = security != "Open Network"
     entry = Gtk.PasswordEntry(show_peek_icon=True, hexpand=True)
@@ -51,7 +84,8 @@ def show_wifi_authentication(parent, name, security, submit):
     actions = Gtk.Box(spacing=8, homogeneous=True)
     cancel = Gtk.Button(label="Cancel")
     connect = Gtk.Button(label="Connect")
-    connect.add_css_class("suggested-action")
+    cancel.add_css_class("auth-secondary")
+    connect.add_css_class("auth-primary")
     actions.append(cancel)
     actions.append(connect)
     panel.append(actions)
