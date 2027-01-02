@@ -388,3 +388,34 @@ def saved_ethernet_profiles():
     return [record for record in rows(
         "UUID,NAME,TYPE,DEVICE,AUTOCONNECT,AUTOCONNECT-PRIORITY",
         "connection", "show") if record[2] == "802-3-ethernet"]
+
+
+def ethernet_connection_action(iface, disconnect=False, expected_uuid=None):
+    """Change only the selected Ethernet device; never create a profile implicitly."""
+    record = next((r for r in ethernet_snapshot() if r["interface"] == iface), None)
+    if record is None:
+        raise RuntimeError("Ethernet interface is unavailable")
+    if disconnect:
+        if record["state"] != "connected" or not expected_uuid or record["uuid"] != expected_uuid:
+            raise RuntimeError("Active Ethernet connection changed")
+        args = ["device", "disconnect", iface]
+    else:
+        if record["carrier"] is not True or record["state"] != "disconnected":
+            raise RuntimeError("Ethernet is not ready to connect")
+        available = subprocess.run(["nmcli", "-g", "CONNECTIONS.AVAILABLE-CONNECTIONS", "device", "show", iface], capture_output=True, text=True, timeout=10, check=True).stdout.splitlines()
+        # NetworkManager exposes available profiles as UUID | name.
+        candidates = set()
+        import re
+        for entry in available:
+            candidates.update(re.findall(r"[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}", entry))
+        matches = [p[0] for p in saved_ethernet_profiles() if p[0] in candidates]
+        if len(matches) != 1:
+            raise RuntimeError("A unique compatible Ethernet profile is required")
+        expected_uuid = matches[0]
+        args = ["connection", "up", "uuid", expected_uuid, "ifname", iface]
+    subprocess.run(["nmcli", "--wait", "30", *args], capture_output=True,
+                   text=True, timeout=35, check=True)
+    after = next((r for r in ethernet_snapshot() if r["interface"] == iface), None)
+    if after is None or (after["state"] != "disconnected" if disconnect else
+                         after["state"] != "connected" or after["uuid"] != expected_uuid):
+        raise RuntimeError("Ethernet connection state could not be verified")
