@@ -3,7 +3,7 @@ import threading
 import gi
 gi.require_version("NM", "1.0")
 from gi.repository import NM
-from gi.repository import Gtk, GLib, Gdk
+from gi.repository import Gtk, GLib, Gdk, Pango
 from ..backends.network import snapshot, wifi_snapshot, set_wifi, airplane_active, connection_details, wifi_connection_action, activate_new_wifi
 
 def navigation_chevron(left=False):
@@ -417,7 +417,11 @@ def populate(content, header):
                         image.set_pixel_size(18)
                         tile.append(image)
                         labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
-                        labels.append(Gtk.Label(label=ssid or "Hidden Network", xalign=0, wrap=True))
+                        ssid_label = Gtk.Label(label=ssid or "Hidden Network", xalign=0)
+                        ssid_label.set_ellipsize(Pango.EllipsizeMode.END)
+                        ssid_label.set_max_width_chars(32)
+                        ssid_label.set_tooltip_text(ssid or "Hidden Network")
+                        labels.append(ssid_label)
                         mhz = freq.split()[0] if freq.split() else ""
                         band = ("6 GHz" if int(mhz) >= 5925 else "5 GHz" if int(mhz) >= 4900 else "2.4 GHz" if int(mhz) >= 2400 else freq) if mhz.isdigit() else freq
                         detail = Gtk.Label(label=" · ".join(filter(None, (band, "Open" if security in ("", "--") else security))), xalign=0, wrap=True)
@@ -437,6 +441,7 @@ def populate(content, header):
                             tile.append(button)
                         if ssid:
                             action_button = Gtk.Button(label="Disconnect" if active_group else "Connect")
+                            action_button.set_valign(Gtk.Align.CENTER)
                             action_button.set_sensitive(not airplane_active())
                             def confirm_action(widget, name=ssid, disconnect=active_group):
                                 if not disconnect:
