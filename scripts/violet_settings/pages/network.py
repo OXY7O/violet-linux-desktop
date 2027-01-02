@@ -26,6 +26,8 @@ def show_wifi_authentication(parent, name, security, submit):
     dialog.add_css_class("wifi-auth-dialog")
     provider = Gtk.CssProvider()
     provider.load_from_data(b"""
+        .wifi-auth-dialog .auth-ssid { font-size: 14px; font-weight: 600; }
+        .wifi-auth-dialog .auth-security { font-size: 12px; }
         .wifi-auth-dialog entry, .wifi-auth-dialog passwordentry {
             background: #292a32; color: #ffffff; border: 1px solid #45434f;
             border-radius: 7px; min-height: 34px;
@@ -61,10 +63,11 @@ def show_wifi_authentication(parent, name, security, submit):
     network.append(image)
     labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True)
     ssid_label = Gtk.Label(label=name, xalign=0, wrap=True)
-    ssid_label.add_css_class("heading")
+    ssid_label.add_css_class("auth-ssid")
     labels.append(ssid_label)
     subtitle = Gtk.Label(label=security, xalign=0, wrap=True)
     subtitle.add_css_class("muted")
+    subtitle.add_css_class("auth-security")
     labels.append(subtitle)
     network.append(labels)
     panel.append(network)
