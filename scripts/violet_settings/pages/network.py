@@ -382,6 +382,58 @@ def populate(content, header):
             dialog.close()
             load(profile_action=(uuid, "save", switch.get_active(), spin.get_value_as_int()))
         save.connect("clicked", apply)
+        active = device not in ("", "--")
+        management = Gtk.Box(spacing=8, homogeneous=True)
+        connect = Gtk.Button(label="Connect")
+        forget = Gtk.Button(label="Forget Network")
+        forget.add_css_class("destructive-action")
+        connect.set_sensitive(not active and not airplane_active())
+        forget.set_sensitive(not active)
+        if active:
+            forget.set_tooltip_text("Disconnect this network first")
+        management.append(connect)
+        management.append(forget)
+        panel.append(management)
+
+        def confirm(action):
+            prompt = Gtk.Window(title="Forget Network" if action == "forget" else "Connect to Wi-Fi",
+                                transient_for=dialog, modal=True, decorated=False, default_width=360)
+            prompt.add_css_class("violet-settings")
+            shell = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            shell.add_css_class("detail-shell")
+            title = Gtk.Label(label="Forget Network?" if action == "forget" else "Connect to Wi-Fi?", xalign=0)
+            title.add_css_class("detail-heading")
+            shell.append(title)
+            shell.append(Gtk.Label(label=name, xalign=0, wrap=True))
+            message = Gtk.Label(label="Saved credentials will be removed. Reconnecting may require a password." if action == "forget" else "Switching networks may interrupt active connections.", xalign=0, wrap=True)
+            message.add_css_class("muted")
+            shell.append(message)
+            buttons = Gtk.Box(spacing=8, homogeneous=True)
+            cancel = Gtk.Button(label="Cancel")
+            proceed = Gtk.Button(label="Forget" if action == "forget" else "Connect")
+            proceed.add_css_class("destructive-action" if action == "forget" else "suggested-action")
+            buttons.append(cancel)
+            buttons.append(proceed)
+            shell.append(buttons)
+            cancel.connect("clicked", lambda *_: prompt.close())
+            def execute(*_):
+                prompt.close()
+                dialog.close()
+                load(profile_action=(uuid, action))
+            proceed.connect("clicked", execute)
+            controller = Gtk.EventControllerKey()
+            def escape(widget, keyval, keycode, state):
+                if keyval == Gdk.KEY_Escape:
+                    prompt.close()
+                    return True
+                return False
+            controller.connect("key-pressed", escape)
+            prompt.add_controller(controller)
+            prompt.set_child(shell)
+            prompt.set_focus(cancel)
+            prompt.present()
+        connect.connect("clicked", lambda *_: confirm("connect"))
+        forget.connect("clicked", lambda *_: confirm("forget"))
         keys = Gtk.EventControllerKey()
         def key_pressed(controller, keyval, keycode, state):
             if keyval == Gdk.KEY_Escape:
