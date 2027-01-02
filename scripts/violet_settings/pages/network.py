@@ -157,6 +157,141 @@ def show_wifi_authentication(parent, name, security, submit):
     dialog.present()
 
 
+def show_hidden_network(parent, submit):
+    """Collect hidden network settings without persisting credentials locally."""
+    dialog = Gtk.Window(title="Connect to Hidden Network", transient_for=parent,
+                        modal=True, decorated=False, default_width=400)
+    dialog.add_css_class("violet-settings")
+    dialog.add_css_class("hidden-network-dialog")
+    provider = Gtk.CssProvider()
+    provider.load_from_data(b"""
+        .hidden-network-dialog entry, .hidden-network-dialog passwordentry,
+        .hidden-network-dialog dropdown button {
+            background: #292a32; color: white; border: 1px solid #45434f;
+            border-radius: 7px; min-height: 34px;
+        }
+        .hidden-network-dialog entry:focus-within,
+        .hidden-network-dialog passwordentry:focus-within,
+        .hidden-network-dialog dropdown button:focus {
+            border-color: #8b5cf6; outline: none; box-shadow: none;
+        }
+        .hidden-network-dialog checkbutton check:checked {
+            background: #7950ce; border-color: #7950ce; color: white;
+        }
+        .hidden-network-dialog button.hidden-secondary {
+            background: #30313b; color: white; border-radius: 7px; min-height: 34px;
+        }
+        .hidden-network-dialog button.hidden-primary {
+            background: #7950ce; color: white; border-radius: 7px; min-height: 34px;
+        }
+        .hidden-network-dialog button:disabled { opacity: 0.5; }
+    """)
+    display = parent.get_display()
+    Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+    dialog.connect("destroy", lambda *_: Gtk.StyleContext.remove_provider_for_display(display, provider))
+    panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+    panel.add_css_class("detail-shell")
+    heading = Gtk.Label(label="Connect to Hidden Network", xalign=0)
+    heading.add_css_class("detail-heading")
+    panel.append(heading)
+    panel.append(Gtk.Label(label="Network Name (SSID)", xalign=0))
+    ssid = Gtk.Entry(placeholder_text="Enter network name")
+    panel.append(ssid)
+    panel.append(Gtk.Label(label="Security", xalign=0))
+    security = Gtk.DropDown.new_from_strings(["Open Network", "WPA/WPA2 Personal", "WPA3 Personal"])
+    security.set_selected(1)
+    panel.append(security)
+    password_label = Gtk.Label(label="Password", xalign=0)
+    password = Gtk.PasswordEntry(show_peek_icon=True)
+    panel.append(password_label)
+    panel.append(password)
+    auto = Gtk.CheckButton(label="Connect Automatically", active=True)
+    panel.append(auto)
+    note = Gtk.Label(label="Switching networks may interrupt active connections.", xalign=0, wrap=True)
+    note.add_css_class("muted")
+    panel.append(note)
+    status = Gtk.Label(xalign=0, wrap=True, visible=False)
+    panel.append(status)
+    actions = Gtk.Box(spacing=8, homogeneous=True)
+    cancel = Gtk.Button(label="Cancel")
+    connect = Gtk.Button(label="Connect")
+    cancel.add_css_class("hidden-secondary")
+    connect.add_css_class("hidden-primary")
+    actions.append(cancel)
+    actions.append(connect)
+    panel.append(actions)
+    pending = False
+
+    def security_changed(*_):
+        secured = security.get_selected() != 0
+        password_label.set_visible(secured)
+        password.set_visible(secured)
+        if not secured:
+            password.set_text("")
+    security.connect("notify::selected", security_changed)
+
+    def complete(ok, message):
+        nonlocal pending
+        pending = False
+        if ok:
+            dialog.close()
+            return
+        for widget in (ssid, security, password, auto, cancel, connect):
+            widget.set_sensitive(True)
+        status.set_text(message)
+        status.set_visible(True)
+
+    def apply(*_):
+        nonlocal pending
+        if pending:
+            return
+        name = ssid.get_text()
+        if not 1 <= len(name.encode("utf-8")) <= 32:
+            status.set_text("SSID must contain 1–32 UTF-8 bytes.")
+            status.set_visible(True)
+            return
+        key = (None, "wpa-psk", "sae")[security.get_selected()]
+        secret = password.get_text() if key else ""
+        if key and not secret:
+            status.set_text("Enter your Wi-Fi password.")
+            status.set_visible(True)
+            return
+        pending = True
+        password.set_text("")
+        for widget in (ssid, security, password, auto, cancel, connect):
+            widget.set_sensitive(False)
+        status.set_text("Connecting…")
+        status.set_visible(True)
+        try:
+            submit(name, key, secret, auto.get_active(), complete)
+        except Exception:
+            complete(False, "Could not start connection. Try again.")
+        finally:
+            del secret
+
+    def close_requested(*_):
+        if pending:
+            return True
+        password.set_text("")
+        return False
+    def key_pressed(controller, keyval, keycode, state):
+        if keyval == Gdk.KEY_Escape:
+            if not pending:
+                dialog.close()
+            return True
+        return False
+    keys = Gtk.EventControllerKey()
+    keys.connect("key-pressed", key_pressed)
+    dialog.add_controller(keys)
+    dialog.connect("close-request", close_requested)
+    cancel.connect("clicked", lambda *_: dialog.close())
+    connect.connect("clicked", apply)
+    password.connect("activate", apply)
+    dialog.set_child(panel)
+    dialog.set_focus(ssid)
+    dialog.present()
+
+
 def populate(content, header):
     refresh = Gtk.Button(label="Refresh")
     header.append(refresh)
